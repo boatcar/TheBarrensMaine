@@ -189,7 +189,7 @@ curl.exe -s -o NUL -w "%{http_code}`n" -X POST https://PROJECT_REF.supabase.co/f
 curl.exe -s -o NUL -w "%{http_code}`n" -X POST https://PROJECT_REF.supabase.co/functions/v1/process-square-payment -H "Origin: https://thebarrensmaine.com" -H "Content-Type: application/json" -d "{}"
 
 # Security headers on the payment page.
-curl.exe -s -I https://thebarrensmaine.com/reservations.html | findstr /i "content-security-policy strict-transport x-frame"
+curl.exe -s -I https://thebarrensmaine.com/reservations | findstr /i "content-security-policy strict-transport x-frame"
 ```
 
 Then complete one sandbox payment with Square test card `4111 1111 1111 1111`
