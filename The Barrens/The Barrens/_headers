@@ -1,0 +1,50 @@
+# Cloudflare Pages response headers. See supabase/README.md for the deployment checklist.
+
+# Baseline protections for every page.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Never cache the runtime config so Square/Supabase identifiers can be rotated instantly.
+/reservation-config.js
+  Cache-Control: no-store
+
+/admin-config.js
+  Cache-Control: no-store
+
+/deployment-version.json
+  Cache-Control: no-store
+
+/blog.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/logbook/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/fieldnotes/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/building-from-the-ground-up.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/admin
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gsahrkypcvukdzzotdxu.supabase.co; upgrade-insecure-requests
+  Cache-Control: no-store
+
+/admin/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gsahrkypcvukdzzotdxu.supabase.co; upgrade-insecure-requests
+  Cache-Control: no-store
+
+# Strict Content Security Policy for the pages that host the Square card form.
+# Square requires these sources: https://developer.squareup.com/docs/web-payments/content-security-policy
+# If the Supabase project ref changes, update the connect-src entry on every rule below.
+/reservations
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://web.squarecdn.com https://sandbox.web.squarecdn.com; font-src 'self' https://fonts.gstatic.com https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net; img-src 'self' data:; media-src 'self'; frame-src https://web.squarecdn.com https://sandbox.web.squarecdn.com https://challenges.cloudflare.com; connect-src 'self' https://gsahrkypcvukdzzotdxu.supabase.co https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com https://challenges.cloudflare.com https://o160250.ingest.sentry.io; upgrade-insecure-requests
+  Cache-Control: no-store
+
+/reservations.html
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://web.squarecdn.com https://sandbox.web.squarecdn.com; font-src 'self' https://fonts.gstatic.com https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net; img-src 'self' data:; media-src 'self'; frame-src https://web.squarecdn.com https://sandbox.web.squarecdn.com https://challenges.cloudflare.com; connect-src 'self' https://gsahrkypcvukdzzotdxu.supabase.co https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com https://challenges.cloudflare.com https://o160250.ingest.sentry.io; upgrade-insecure-requests
+  Cache-Control: no-store

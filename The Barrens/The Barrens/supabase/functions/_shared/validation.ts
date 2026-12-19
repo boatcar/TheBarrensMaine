@@ -1,0 +1,255 @@
+export const MAX_PAYMENT_BODY_BYTES = 8_192;
+export const MIN_FORM_COMPLETION_MS = 2_000;
+export const MAX_FORM_AGE_MS = 60 * 60 * 1_000;
+
+export const TIER_TYPES = [
+  "standard",
+  "private_standard",
+  "private_presale",
+] as const;
+export type TierType = typeof TIER_TYPES[number];
+export const VEHICLE_TYPES = ["car", "suv", "minivan", "unspecified"] as const;
+export type VehicleType = typeof VEHICLE_TYPES[number];
+
+export type ReservationHoldPayload = {
+  slot_id: string;
+  tier_type: TierType;
+  adult_count: number;
+  child_count: number;
+  vehicle_type: VehicleType;
+  guest_name: string;
+  guest_email: string;
+  turnstile_token: string;
+  invite_token: string | null;
+  website_url: string;
+  form_rendered_at: number;
+};
+
+export type PaymentPayload = {
+  reservation_id: string;
+  source_id: string;
+  verification_token: string;
+};
+
+export type ValidationResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string };
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SOURCE_ID_PATTERN = /^[\x21-\x7E]{1,256}$/;
+const VERIFICATION_TOKEN_PATTERN = /^[\x21-\x7E]{1,2048}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const FORBIDDEN_MONEY_KEY = /(amount|price|discount)/i;
+// deno-lint-ignore no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F]/;
+
+function invalid<T>(error: string): ValidationResult<T> {
+  return { ok: false, error };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasForbiddenMoneyKey(input: Record<string, unknown>) {
+  return Object.keys(input).some((key) => FORBIDDEN_MONEY_KEY.test(key));
+}
+
+function normalizeGuest(input: Record<string, unknown>) {
+  const guestName = typeof input.guest_name === "string"
+    ? input.guest_name.trim().replace(/\s+/g, " ")
+    : "";
+  const guestEmail = typeof input.guest_email === "string"
+    ? input.guest_email.trim().toLowerCase()
+    : "";
+
+  if (
+    guestName.length < 1 || guestName.length > 120 ||
+    CONTROL_CHARACTERS.test(guestName)
+  ) {
+    return {
+      ok: false,
+      error: "Please enter your name (up to 120 characters).",
+    } as const;
+  }
+  if (
+    guestEmail.length < 3 || guestEmail.length > 254 ||
+    !EMAIL_PATTERN.test(guestEmail)
+  ) {
+    return { ok: false, error: "Please enter a valid email address." } as const;
+  }
+  return { ok: true, guestName, guestEmail } as const;
+}
+
+export function validateReservationHoldPayload(
+  input: unknown,
+  now = Date.now(),
+): ValidationResult<ReservationHoldPayload> {
+  if (!isRecord(input)) {
+    return invalid("Reservation details are incomplete.");
+  }
+  if (hasForbiddenMoneyKey(input)) {
+    return invalid("Monetary values are determined by the server.");
+  }
+  if (typeof input.website_url !== "string" || input.website_url !== "") {
+    return invalid("Reservation could not be validated.");
+  }
+  if (
+    typeof input.form_rendered_at !== "number" ||
+    !Number.isFinite(input.form_rendered_at) ||
+    !Number.isInteger(input.form_rendered_at)
+  ) {
+    return invalid("Reservation timing could not be validated.");
+  }
+  const formAge = now - (input.form_rendered_at as number);
+  if (formAge < MIN_FORM_COMPLETION_MS || formAge > MAX_FORM_AGE_MS) {
+    return invalid("Please review the reservation details and try again.");
+  }
+
+  const slotId = input.slot_id;
+  if (typeof slotId !== "string" || !UUID_PATTERN.test(slotId)) {
+    return invalid("Please choose an arrival time.");
+  }
+  const tierType = input.tier_type;
+  if (
+    typeof tierType !== "string" ||
+    !(TIER_TYPES as readonly string[]).includes(tierType)
+  ) {
+    return invalid("Please choose a valid reservation type.");
+  }
+
+  const adultCount = input.adult_count;
+  const childCount = input.child_count;
+  if (
+    !Number.isInteger(adultCount) || (adultCount as number) < 1 ||
+    (adultCount as number) > 8
+  ) {
+    return invalid("Every party needs between one and eight adults.");
+  }
+  if (
+    !Number.isInteger(childCount) || (childCount as number) < 0 ||
+    (childCount as number) > 7
+  ) {
+    return invalid("Children must be between zero and seven.");
+  }
+  if ((adultCount as number) + (childCount as number) > 8) {
+    return invalid("Reservations allow up to eight guests.");
+  }
+  if (
+    tierType !== "standard" &&
+    ((adultCount as number) > 5 ||
+      (adultCount as number) + (childCount as number) > 8)
+  ) {
+    return invalid("Private Passes allow up to eight guests and five adults.");
+  }
+  const vehicleType = input.vehicle_type;
+  if (
+    typeof vehicleType !== "string" ||
+    !(VEHICLE_TYPES as readonly string[]).includes(vehicleType)
+  ) {
+    return invalid("Please choose the vehicle your party will arrive in.");
+  }
+  const totalGuests = (adultCount as number) + (childCount as number);
+  if (
+    tierType === "standard" &&
+    (vehicleType === "car" || vehicleType === "unspecified") &&
+    totalGuests > 5
+  ) {
+    return invalid("Standard car reservations allow up to five guests.");
+  }
+
+  const guest = normalizeGuest(input);
+  if (!guest.ok) return invalid(guest.error);
+
+  const turnstileToken = typeof input.turnstile_token === "string"
+    ? input.turnstile_token.trim()
+    : "";
+  if (turnstileToken.length > 2048) {
+    return invalid("Bot verification could not be validated.");
+  }
+  const inviteToken = typeof input.invite_token === "string" &&
+      input.invite_token.trim()
+    ? input.invite_token.trim()
+    : null;
+  if (inviteToken && inviteToken.length > 4096) {
+    return invalid("Presale invitation is invalid.");
+  }
+  if (tierType === "private_presale" && !inviteToken) {
+    return invalid("A valid presale invitation is required.");
+  }
+
+  return {
+    ok: true,
+    value: {
+      slot_id: slotId.toLowerCase(),
+      tier_type: tierType as TierType,
+      adult_count: adultCount as number,
+      child_count: childCount as number,
+      vehicle_type: vehicleType as VehicleType,
+      guest_name: guest.guestName,
+      guest_email: guest.guestEmail,
+      turnstile_token: turnstileToken,
+      invite_token: inviteToken,
+      website_url: "",
+      form_rendered_at: input.form_rendered_at as number,
+    },
+  };
+}
+
+export function validatePaymentPayload(
+  input: unknown,
+): ValidationResult<PaymentPayload> {
+  if (!isRecord(input)) {
+    return invalid("Payment details are incomplete.");
+  }
+  if (hasForbiddenMoneyKey(input)) {
+    return invalid("Monetary values are determined by the server.");
+  }
+  const reservationId = input.reservation_id;
+  if (typeof reservationId !== "string" || !UUID_PATTERN.test(reservationId)) {
+    return invalid("Reservation hold is invalid.");
+  }
+  const sourceId = input.source_id;
+  if (typeof sourceId !== "string" || !SOURCE_ID_PATTERN.test(sourceId)) {
+    return invalid("Card details could not be verified. Please try again.");
+  }
+  const verificationToken = input.verification_token;
+  if (
+    typeof verificationToken !== "string" ||
+    !VERIFICATION_TOKEN_PATTERN.test(verificationToken)
+  ) {
+    return invalid("Buyer verification is required.");
+  }
+
+  return {
+    ok: true,
+    value: {
+      reservation_id: reservationId.toLowerCase(),
+      source_id: sourceId,
+      verification_token: verificationToken,
+    },
+  };
+}
+
+export async function hashBucketKey(
+  prefix: string,
+  value: string,
+  salt: string,
+) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${salt}:${prefix}:${value}`),
+  );
+  const hex = Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  return `${prefix}:${hex}`;
+}
+
+export function clientIpFrom(request: Request) {
+  const forwarded = request.headers.get("x-forwarded-for") ?? "";
+  const first = forwarded.split(",")[0]?.trim();
+  if (first) return first;
+  return request.headers.get("cf-connecting-ip")?.trim() || null;
+}

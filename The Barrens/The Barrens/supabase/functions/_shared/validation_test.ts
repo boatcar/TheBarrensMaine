@@ -1,0 +1,126 @@
+import {
+  assert,
+  assertEquals,
+} from "https://deno.land/std@0.224.0/assert/mod.ts";
+import {
+  validatePaymentPayload,
+  validateReservationHoldPayload,
+} from "./validation.ts";
+
+const now = Date.UTC(2026, 11, 17);
+const validHold = {
+  slot_id: "69d1269e-2242-4a17-9d70-99e89a640ca9",
+  tier_type: "standard",
+  adult_count: 2,
+  child_count: 1,
+  vehicle_type: "car",
+  guest_name: "Test Guest",
+  guest_email: "guest@example.com",
+  turnstile_token: "verified-token",
+  invite_token: null,
+  website_url: "",
+  form_rendered_at: now - 3_000,
+};
+
+Deno.test("accepts a valid server-priced hold payload", () => {
+  const result = validateReservationHoldPayload(validHold, now);
+  assert(result.ok);
+  if (result.ok) {
+    assertEquals(result.value.guest_email, "guest@example.com");
+    assertEquals(result.value.tier_type, "standard");
+  }
+});
+
+Deno.test("rejects monetary override attributes", () => {
+  const result = validateReservationHoldPayload({
+    ...validHold,
+    price_override: -100,
+  }, now);
+  assertEquals(result.ok, false);
+  if (!result.ok) {
+    assertEquals(result.error, "Monetary values are determined by the server.");
+  }
+});
+
+Deno.test("rejects honeypot and submissions faster than two seconds", () => {
+  assertEquals(
+    validateReservationHoldPayload({
+      ...validHold,
+      website_url: "https://bot.example",
+    }, now).ok,
+    false,
+  );
+  assertEquals(
+    validateReservationHoldPayload({
+      ...validHold,
+      form_rendered_at: now - 1_999,
+    }, now).ok,
+    false,
+  );
+});
+
+Deno.test("requires a presale invite token", () => {
+  const result = validateReservationHoldPayload({
+    ...validHold,
+    tier_type: "private_presale",
+  }, now);
+  assertEquals(result.ok, false);
+});
+
+Deno.test("enforces vehicle and private party limits", () => {
+  assertEquals(
+    validateReservationHoldPayload({
+      ...validHold,
+      adult_count: 4,
+      child_count: 2,
+      vehicle_type: "car",
+    }, now).ok,
+    false,
+  );
+  assertEquals(
+    validateReservationHoldPayload({
+      ...validHold,
+      adult_count: 4,
+      child_count: 4,
+      vehicle_type: "suv",
+    }, now).ok,
+    true,
+  );
+  assertEquals(
+    validateReservationHoldPayload({
+      ...validHold,
+      tier_type: "private_standard",
+      adult_count: 6,
+      child_count: 0,
+      vehicle_type: "minivan",
+    }, now).ok,
+    false,
+  );
+});
+
+Deno.test("payment payload requires 3DS verification and rejects amounts", () => {
+  assertEquals(
+    validatePaymentPayload({
+      reservation_id: validHold.slot_id,
+      source_id: "cnon:card-token",
+      verification_token: "buyer-verification-token",
+    }).ok,
+    true,
+  );
+  assertEquals(
+    validatePaymentPayload({
+      reservation_id: validHold.slot_id,
+      source_id: "cnon:card-token",
+    }).ok,
+    false,
+  );
+  assertEquals(
+    validatePaymentPayload({
+      reservation_id: validHold.slot_id,
+      source_id: "cnon:card-token",
+      verification_token: "buyer-verification-token",
+      amount: 1,
+    }).ok,
+    false,
+  );
+});

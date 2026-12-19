@@ -1,0 +1,8 @@
+{
+  "release": "reservation-admin-2026-12",
+  "includes": [
+    "standalone-reservations",
+    "protected-admin",
+    "security-headers"
+  ]
+}

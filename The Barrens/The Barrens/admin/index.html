@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Reservation Admin | The Barrens</title>
+    <link rel="stylesheet" href="admin.css?v=1">
+  </head>
+  <body>
+    <header class="admin-header">
+      <div>
+        <p class="eyebrow">THE BARRENS</p>
+        <h1>Wave Calendar</h1>
+      </div>
+      <button
+        class="button button-secondary"
+        id="logoutButton"
+        type="button"
+        hidden
+      >
+        Sign out
+      </button>
+    </header>
+
+    <main>
+      <section class="panel login-panel" id="loginPanel">
+        <p class="eyebrow">PROTECTED ADMIN</p>
+        <h2>Sign in</h2>
+        <p>Use your authorized Supabase account to manage field arrivals.</p>
+        <form id="loginForm">
+          <label>Email
+            <input
+              id="adminEmail"
+              type="email"
+              autocomplete="username"
+              required
+            >
+          </label>
+          <label>Password
+            <input
+              id="adminPassword"
+              type="password"
+              autocomplete="current-password"
+              required
+            >
+          </label>
+          <button class="button button-primary" type="submit">Sign in</button>
+        </form>
+        <p class="message" id="loginMessage" role="status" aria-live="polite">
+        </p>
+      </section>
+
+      <section id="calendarPanel" hidden>
+        <div class="toolbar panel">
+          <button
+            class="date-step"
+            id="previousDay"
+            type="button"
+            aria-label="Previous day"
+          >
+            &larr;
+          </button>
+          <label for="adminDate">Field date
+            <input id="adminDate" type="date">
+          </label>
+          <button
+            class="date-step"
+            id="nextDay"
+            type="button"
+            aria-label="Next day"
+          >
+            &rarr;
+          </button>
+          <button class="button button-secondary" id="refreshDay" type="button">
+            Refresh
+          </button>
+        </div>
+        <p
+          class="message"
+          id="calendarMessage"
+          role="status"
+          aria-live="polite"
+        >
+        </p>
+        <div class="wave-list" id="waveList"></div>
+      </section>
+    </main>
+
+    <dialog id="moveDialog">
+      <form method="dialog" class="dialog-shell">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">RAINOUT RESCHEDULE</p>
+            <h2 id="moveDialogTitle">Move reservation</h2>
+          </div>
+          <button class="icon-button" value="cancel" aria-label="Close">
+            &times;
+          </button>
+        </div>
+        <p id="moveDialogParty"></p>
+        <label for="moveSlotSelect">New compatible arrival
+          <select id="moveSlotSelect" required></select>
+        </label>
+        <p class="message" id="moveMessage" role="status" aria-live="polite">
+        </p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" value="cancel">Cancel</button>
+          <button class="button button-primary" id="confirmMove" type="button">
+            Move &amp; email guest
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="../admin-config.js"></script>
+    <script src="admin.js?v=1"></script>
+  </body>
+</html>
