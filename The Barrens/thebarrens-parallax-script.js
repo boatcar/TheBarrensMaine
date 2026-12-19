@@ -232,6 +232,164 @@ https://templatemo.com/tm-612-parallax-starter
         }
     });
 
+    var journalPost = document.querySelector('.blog-journal-post');
+
+    if (journalPost) {
+        var journalHeadings = Array.prototype.slice.call(journalPost.querySelectorAll('.blog-journal-body h2'));
+        var journalActions = journalPost.querySelector('.blog-post-actions');
+        var journalProgressTicking = false;
+
+        function getDocumentTop(element) {
+            return window.pageYOffset + element.getBoundingClientRect().top;
+        }
+
+        function updateJournalProgress() {
+            var readingLine = window.pageYOffset + (window.innerHeight * 0.65);
+            var articleEnd = journalActions ? getDocumentTop(journalActions) : getDocumentTop(journalPost) + journalPost.offsetHeight;
+
+            journalHeadings.forEach(function (heading, index) {
+                var sectionStart = getDocumentTop(heading);
+                var nextHeading = journalHeadings[index + 1];
+                var sectionEnd = nextHeading ? getDocumentTop(nextHeading) : articleEnd;
+                var sectionLength = Math.max(1, sectionEnd - sectionStart);
+                var progress = Math.max(0, Math.min(1, (readingLine - sectionStart) / sectionLength));
+
+                heading.style.setProperty('--section-progress', (progress * 100).toFixed(1) + '%');
+            });
+
+            journalProgressTicking = false;
+        }
+
+        function requestJournalProgress() {
+            if (!journalProgressTicking) {
+                window.requestAnimationFrame(updateJournalProgress);
+                journalProgressTicking = true;
+            }
+        }
+
+        window.addEventListener('scroll', requestJournalProgress, { passive: true });
+        window.addEventListener('resize', requestJournalProgress);
+        requestJournalProgress();
+    }
+
+    document.querySelectorAll('.blog-issue-ticker').forEach(function (ticker) {
+        var volumeText = ticker.querySelector('.blog-issue-ticker-volume');
+        var whimsyText = ticker.querySelector('.blog-issue-ticker-whimsy');
+        var defaultLabel = ticker.getAttribute('aria-label');
+        var interactionStartedAt = 0;
+        var interactionCount = 0;
+        var lastInteractionAt = 0;
+        var interactionTimer = 0;
+        var idleTimer = 0;
+        var whimsyLocked = false;
+        var whimsyIndex = 0;
+        var whimsyMessages = [
+            'Bored much?',
+            'GO SKATE!',
+            'You’re making me dizzy',
+            'Go Outside',
+            'Go Outside. Seriously',
+            'Please Touch Grass',
+            'You Again???'
+        ];
+
+        function resetInteraction() {
+            window.clearTimeout(interactionTimer);
+            window.clearTimeout(idleTimer);
+            interactionStartedAt = 0;
+            interactionCount = 0;
+            lastInteractionAt = 0;
+        }
+
+        function showWhimsy() {
+            if (whimsyLocked) {
+                return;
+            }
+
+            whimsyLocked = true;
+            resetInteraction();
+            ticker.classList.remove('is-showing-season', 'is-returning-volume', 'is-resetting-whimsy');
+            ticker.classList.add('is-bored');
+            ticker.setAttribute('aria-label', whimsyMessages[whimsyIndex]);
+            if (whimsyText) {
+                whimsyText.textContent = whimsyMessages[whimsyIndex];
+                whimsyText.setAttribute('aria-hidden', 'false');
+            }
+            whimsyIndex = (whimsyIndex + 1) % whimsyMessages.length;
+
+            window.setTimeout(function () {
+                ticker.classList.remove('is-bored');
+                ticker.classList.add('is-resetting-whimsy');
+                ticker.setAttribute('aria-label', defaultLabel);
+                if (whimsyText) {
+                    whimsyText.setAttribute('aria-hidden', 'true');
+                }
+            }, 5000);
+        }
+
+        function trackInteraction() {
+            var now = Date.now();
+
+            window.clearTimeout(idleTimer);
+            if (!interactionStartedAt || now - lastInteractionAt > 1400) {
+                resetInteraction();
+                interactionStartedAt = now;
+                interactionTimer = window.setTimeout(function () {
+                    if (interactionCount >= 4 && Date.now() - lastInteractionAt <= 1400) {
+                        showWhimsy();
+                    }
+                }, 3000);
+            }
+
+            interactionCount += 1;
+            lastInteractionAt = now;
+        }
+
+        function showSeason() {
+            if (whimsyLocked) {
+                return;
+            }
+
+            trackInteraction();
+            ticker.classList.remove('is-returning-volume');
+            ticker.classList.add('is-showing-season');
+        }
+
+        function showVolume() {
+            if (!ticker.classList.contains('is-showing-season')) {
+                return;
+            }
+
+            ticker.classList.remove('is-showing-season');
+            ticker.classList.add('is-returning-volume');
+        }
+
+        ticker.addEventListener('mouseenter', showSeason);
+        ticker.addEventListener('mouseleave', function () {
+            if (whimsyLocked) {
+                return;
+            }
+
+            idleTimer = window.setTimeout(resetInteraction, 1400);
+            if (document.activeElement !== ticker) {
+                showVolume();
+            }
+        });
+        ticker.addEventListener('focus', showSeason);
+        ticker.addEventListener('blur', showVolume);
+
+        if (volumeText) {
+            volumeText.addEventListener('animationend', function () {
+                ticker.classList.remove('is-returning-volume');
+                if (ticker.classList.contains('is-resetting-whimsy')) {
+                    ticker.classList.remove('is-resetting-whimsy');
+                    whimsyLocked = false;
+                    resetInteraction();
+                }
+            });
+        }
+    });
+
     // --- Navigation Scroll Effect ---
     function handleNavScroll() {
         if (window.scrollY > 80) {
@@ -526,30 +684,49 @@ https://templatemo.com/tm-612-parallax-starter
         });
     }
 
-    // --- U Pick booking preview ---
+    // --- U Pick reservations ---
     var bookingForm = document.getElementById('upickBookingForm');
     if (bookingForm) {
         var bookingState = {
             type: 'standard',
             day: null,
             time: null,
+            slotId: null,
             adults: 1,
-            children: 0
+            children: 0,
+            vehicleType: null,
+            slots: [],
+            privateBookedWaves: [],
+            privatePresaleExpiresAt: null,
+            availabilityLoaded: false,
+            submitting: false,
+            completed: false
         };
-        var standardTimes = [
-            '6:00 AM', '6:10 AM', '6:20 AM', '6:30 AM',
-            '9:00 AM', '9:10 AM', '9:20 AM', '9:30 AM',
-            '12:00 PM', '12:10 PM', '12:20 PM', '12:30 PM',
-            '3:00 PM', '3:10 PM', '3:20 PM', '3:30 PM',
-            '6:00 PM', '6:10 PM'
-        ];
-        var privateTimes = ['6:00 AM', '9:00 AM', '12:00 PM', '3:00 PM', '6:00 PM'];
+        var reservationApi = window.THE_BARRENS_RESERVATION_API || '';
+        var squareConfig = window.THE_BARRENS_SQUARE || {};
+        var turnstileConfig = window.THE_BARRENS_TURNSTILE || {};
+        var formRenderedAt = Date.now();
+        var inviteToken = new URLSearchParams(window.location.search).get('invite') || '';
+        var squarePayments = null;
+        var squareCard = null;
+        var squareInitialization = null;
+        var squareSdkInitialization = null;
+        var turnstileInitialization = null;
+        var turnstileWidgetId = null;
+        var turnstileToken = '';
         var calendarDays = document.getElementById('bookingCalendarDays');
+        var availabilityMessage = document.getElementById('bookingAvailabilityMessage');
+        var availabilityRetry = document.getElementById('bookingAvailabilityRetry');
         var timeFieldset = bookingForm.querySelector('.booking-times-fieldset');
         var timeGrid = document.getElementById('bookingTimeGrid');
         var timePrompt = document.getElementById('bookingTimePrompt');
+        var experienceLegend = document.getElementById('bookingExperienceLegend');
         var experienceButtons = bookingForm.querySelectorAll('[data-booking-type]');
+        var privateExperiencePrice = bookingForm.querySelector('[data-booking-type="private"] strong');
+        var vehicleButtons = bookingForm.querySelectorAll('[data-booking-vehicle]');
+        var vehicleNote = document.getElementById('bookingVehicleNote');
         var counterButtons = bookingForm.querySelectorAll('[data-counter]');
+        var guestLimitNote = document.getElementById('bookingGuestLimit');
         var adultsOutput = document.getElementById('bookingAdults');
         var childrenOutput = document.getElementById('bookingChildren');
         var adultRate = document.getElementById('bookingAdultRate');
@@ -560,67 +737,451 @@ https://templatemo.com/tm-612-parallax-starter
         var reviewTotal = document.getElementById('bookingReviewTotal');
         var previewSubmit = document.getElementById('bookingPreviewSubmit');
         var previewMessage = document.getElementById('bookingPreviewMessage');
-        var bookingModal = document.getElementById('reserve');
-        var bookingLaunchButtons = document.querySelectorAll('[data-booking-open]');
-        var bookingCloseButton = bookingModal.querySelector('[data-booking-close]');
-        var lastBookingTrigger = null;
-        var bookingCloseTimer = null;
-
+        var customerName = document.getElementById('bookingName');
+        var customerEmail = document.getElementById('bookingEmail');
+        var websiteHoneypot = document.getElementById('bookingWebsite');
+        var paymentContainer = document.getElementById('bookingCardContainer');
+        var turnstileContainer = document.getElementById('bookingTurnstile');
+        var paymentTotal = document.getElementById('bookingPaymentTotal');
+        var paymentMessage = document.getElementById('bookingPaymentMessage');
+        var paymentRetry = document.getElementById('bookingPaymentRetry');
+        var bookingConfirmation = document.getElementById('bookingConfirmation');
+        var confirmationTitle = document.getElementById('bookingConfirmationTitle');
+        var confirmationId = document.getElementById('bookingConfirmationId');
+        var confirmationExperience = document.getElementById('bookingConfirmationExperience');
+        var confirmationDate = document.getElementById('bookingConfirmationDate');
+        var confirmationTime = document.getElementById('bookingConfirmationTime');
+        var confirmationParty = document.getElementById('bookingConfirmationParty');
+        var confirmationTotal = document.getElementById('bookingConfirmationTotal');
+        var confirmationEmail = document.getElementById('bookingConfirmationEmail');
+        var confirmationReceipt = document.getElementById('bookingConfirmationReceipt');
+        var squareCardStyle = {
+            '.input-container': {
+                borderColor: '#746f66',
+                borderRadius: '0px'
+            },
+            '.input-container.is-focus': {
+                borderColor: '#1d261f',
+                borderWidth: '2px'
+            },
+            '.input-container.is-error': {
+                borderColor: '#8b3028'
+            },
+            input: {
+                color: '#1d261f',
+                fontSize: '16px'
+            },
+            'input::placeholder': {
+                color: '#746f66'
+            },
+            'input.is-error': {
+                color: '#8b3028'
+            },
+            '.message-text': {
+                color: '#746f66'
+            },
+            '.message-icon': {
+                color: '#746f66'
+            },
+            '.message-text.is-error': {
+                color: '#8b3028'
+            },
+            '.message-icon.is-error': {
+                color: '#8b3028'
+            },
+            '@media screen and (max-width: 600px)': {
+                input: {
+                    fontSize: '16px'
+                }
+            }
+        };
         function pluralize(count, singular, plural) {
             return count + ' ' + (count === 1 ? singular : plural);
         }
 
-        function formatBookingDate(day) {
-            return new Date(2027, 7, day).toLocaleDateString('en-US', {
+        function formatBookingDate(dateValue) {
+            return new Date(dateValue).toLocaleDateString('en-US', {
                 weekday: 'long',
                 month: 'long',
-                day: 'numeric'
+                day: 'numeric',
+                timeZone: 'America/New_York'
             });
+        }
+
+        function getSlotDay(slot) {
+            return new Intl.DateTimeFormat('en-CA', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                timeZone: 'America/New_York'
+            }).format(new Date(slot.starts_at));
+        }
+
+        function formatBookingTime(dateValue) {
+            return new Date(dateValue).toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                timeZone: 'America/New_York'
+            });
+        }
+
+        function formatWaveTime(dateValue) {
+            return new Date(dateValue).toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                timeZone: 'America/New_York'
+            });
+        }
+
+        function loadExternalScript(source) {
+            return new Promise(function (resolve, reject) {
+                var existing = document.querySelector('script[src="' + source + '"]');
+                if (existing) {
+                    if (existing.dataset.loaded === 'true') {
+                        resolve();
+                    } else {
+                        existing.addEventListener('load', resolve, { once: true });
+                        existing.addEventListener('error', reject, { once: true });
+                    }
+                    return;
+                }
+                var script = document.createElement('script');
+                script.src = source;
+                script.async = true;
+                script.addEventListener('load', function () {
+                    script.dataset.loaded = 'true';
+                    resolve();
+                }, { once: true });
+                script.addEventListener('error', reject, { once: true });
+                document.head.appendChild(script);
+            });
+        }
+
+        function loadSquareSdk() {
+            if (window.Square) {
+                return Promise.resolve();
+            }
+            if (!squareSdkInitialization) {
+                squareSdkInitialization = loadExternalScript(squareConfig.sdkUrl)
+                    .catch(function (error) {
+                        squareSdkInitialization = null;
+                        throw error;
+                    });
+            }
+            return squareSdkInitialization;
+        }
+
+        function initializeTurnstile() {
+            if (turnstileToken || turnstileWidgetId !== null) {
+                return Promise.resolve();
+            }
+            if (turnstileInitialization) {
+                return turnstileInitialization;
+            }
+            if (!turnstileConfig.siteKey) {
+                paymentMessage.textContent = 'Secure bot verification is not configured yet.';
+                paymentMessage.classList.add('is-error');
+                updateBookingReview();
+                return Promise.resolve();
+            }
+            turnstileInitialization = loadExternalScript(
+                'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+            ).then(function () {
+                turnstileWidgetId = window.turnstile.render(turnstileContainer, {
+                    sitekey: turnstileConfig.siteKey,
+                    callback: function (token) {
+                        turnstileToken = token;
+                        updateBookingReview();
+                    },
+                    'expired-callback': function () {
+                        turnstileToken = '';
+                        updateBookingReview();
+                    },
+                    'error-callback': function () {
+                        turnstileToken = '';
+                        paymentMessage.textContent = 'Bot verification could not be loaded.';
+                        paymentMessage.classList.add('is-error');
+                        updateBookingReview();
+                    }
+                });
+            }).catch(function (error) {
+                turnstileInitialization = null;
+                paymentMessage.textContent = 'Bot verification could not be loaded.';
+                paymentMessage.classList.add('is-error');
+                console.error('Turnstile failed to load', error);
+            });
+            return turnstileInitialization;
+        }
+
+        function initializeSquarePayment() {
+            if (!bookingState.slotId) {
+                return Promise.resolve(null);
+            }
+            if (squareCard) {
+                return Promise.resolve(squareCard);
+            }
+            if (squareInitialization) {
+                return squareInitialization;
+            }
+            if (!squareConfig.applicationId || !squareConfig.locationId || !squareConfig.sdkUrl
+                || !squareConfig.holdApi || !squareConfig.paymentApi || !squareConfig.statusApi
+                || !squareConfigurationIsSafe()) {
+                paymentMessage.textContent = 'Online card payment is not configured yet.';
+                paymentMessage.classList.add('is-error');
+                paymentMessage.setAttribute('role', 'alert');
+                updateBookingReview();
+                return Promise.resolve(null);
+            }
+            paymentMessage.textContent = 'Loading secure payment fields...';
+            paymentMessage.classList.remove('is-error');
+            paymentMessage.setAttribute('role', 'status');
+            paymentRetry.hidden = true;
+            paymentContainer.classList.remove('is-unavailable');
+            paymentContainer.classList.remove('is-ready');
+            // Square.payments() throws synchronously outside a secure context, so
+            // start inside a promise to route every failure through the catch below.
+            squareInitialization = loadSquareSdk().then(function () {
+                squarePayments = window.Square.payments(
+                    squareConfig.applicationId,
+                    squareConfig.locationId
+                );
+                return squarePayments.card({ style: squareCardStyle });
+            }).then(function (card) {
+                squareCard = card;
+                return squareCard.attach('#bookingCardContainer');
+            }).then(function () {
+                if (turnstileConfig.siteKey) {
+                    paymentMessage.textContent = '';
+                    paymentMessage.classList.remove('is-error');
+                    paymentMessage.setAttribute('role', 'status');
+                } else {
+                    paymentMessage.textContent = 'Secure bot verification is not configured yet.';
+                    paymentMessage.classList.add('is-error');
+                    paymentMessage.setAttribute('role', 'alert');
+                }
+
+                function squareConfigurationIsSafe() {
+                    var environment = squareConfig.environment;
+                    var sandboxApplication = typeof squareConfig.applicationId === 'string'
+                        && squareConfig.applicationId.indexOf('sandbox-') === 0;
+                    var sandboxSdk = typeof squareConfig.sdkUrl === 'string'
+                        && squareConfig.sdkUrl.indexOf('https://sandbox.web.squarecdn.com/') === 0;
+                    var productionHostname = window.location.hostname === 'thebarrensmaine.com'
+                        || window.location.hostname === 'www.thebarrensmaine.com';
+
+                    if (environment !== 'sandbox' && environment !== 'production') {
+                        return false;
+                    }
+                    if (environment === 'sandbox' && (!sandboxApplication || !sandboxSdk)) {
+                        return false;
+                    }
+                    if (environment === 'production' && (sandboxApplication || sandboxSdk)) {
+                        return false;
+                    }
+                    return !(productionHostname && environment !== 'production');
+                }
+                paymentContainer.classList.add('is-ready');
+                paymentRetry.hidden = true;
+                updateBookingReview();
+                return squareCard;
+            }).catch(function (error) {
+                squareInitialization = null;
+                squareCard = null;
+                paymentContainer.replaceChildren();
+                paymentContainer.classList.remove('is-ready');
+                paymentContainer.classList.add('is-unavailable');
+                paymentMessage.textContent = 'Secure payment fields could not be loaded. Please try again.';
+                paymentMessage.classList.add('is-error');
+                paymentMessage.setAttribute('role', 'alert');
+                paymentRetry.hidden = false;
+                console.error('Square payment form failed to load', error);
+                updateBookingReview();
+                return null;
+            });
+
+            return squareInitialization;
+        }
+
+        function getGuestLimit() {
+            var experienceLimit = 8;
+            var vehicleLimit = bookingState.vehicleType === 'car' ? 5 : 8;
+            return bookingState.vehicleType
+                ? Math.min(experienceLimit, vehicleLimit)
+                : experienceLimit;
+        }
+
+        function getTierType() {
+            if (bookingState.type === 'standard') {
+                return 'standard';
+            }
+            var presaleIsOpen = bookingState.privatePresaleExpiresAt
+                && new Date(bookingState.privatePresaleExpiresAt).getTime() > Date.now();
+            return inviteToken && presaleIsOpen
+                ? 'private_presale'
+                : 'private_standard';
+        }
+
+        function showBookingConfirmation(data) {
+            if (!bookingConfirmation) {
+                return;
+            }
+
+            confirmationId.textContent = data.reservation_id;
+            confirmationTitle.textContent = data.status === 'confirmed'
+                ? 'Your field window is reserved.'
+                : 'Payment received. Confirmation is processing.';
+            confirmationExperience.textContent = reviewExperience.textContent;
+            confirmationDate.textContent = reviewDate.textContent;
+            confirmationTime.textContent = reviewTime.textContent;
+            confirmationParty.textContent = reviewParty.textContent;
+            confirmationTotal.textContent = reviewTotal.textContent;
+            confirmationEmail.textContent = customerEmail.value.trim();
+
+            if (data.receipt_url) {
+                confirmationReceipt.href = data.receipt_url;
+                confirmationReceipt.hidden = false;
+            } else {
+                confirmationReceipt.hidden = true;
+            }
+
+            bookingForm.hidden = true;
+            bookingConfirmation.hidden = false;
+            bookingConfirmation.focus();
+            bookingConfirmation.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function waitForReservationConfirmation(paymentResult, attempt) {
+            if (paymentResult.status === 'confirmed' || attempt >= 12) {
+                return Promise.resolve(paymentResult);
+            }
+            return new Promise(function (resolve) {
+                setTimeout(resolve, 1000);
+            }).then(function () {
+                return fetch(
+                    squareConfig.statusApi + '?id=' + encodeURIComponent(paymentResult.reservation_id),
+                    { headers: { Accept: 'application/json' } }
+                );
+            }).then(function (response) {
+                if (!response.ok) {
+                    return paymentResult;
+                }
+                return response.json().then(function (statusResult) {
+                    if (statusResult.status === 'confirmed') {
+                        return {
+                            reservation_id: paymentResult.reservation_id,
+                            receipt_url: statusResult.receipt_url || paymentResult.receipt_url,
+                            status: 'confirmed'
+                        };
+                    }
+                    if (['cancelled', 'expired', 'payment_issue'].indexOf(statusResult.status) !== -1) {
+                        throw new Error('Payment could not be confirmed. Please contact us before retrying.');
+                    }
+                    return waitForReservationConfirmation(paymentResult, attempt + 1);
+                });
+            });
+        }
+
+        function isBookingReady() {
+            return Boolean(bookingState.slotId
+                && bookingState.vehicleType
+                && customerName.value.trim() && customerEmail.validity.valid
+                && squareCard && squarePayments && turnstileToken)
+                && !bookingState.completed
+                && bookingState.adults + bookingState.children <= getGuestLimit();
         }
 
         function updateCounterButtons() {
             var totalGuests = bookingState.adults + bookingState.children;
+            var guestLimit = getGuestLimit();
 
             counterButtons.forEach(function (button) {
                 var counter = button.getAttribute('data-counter');
                 var direction = button.getAttribute('data-direction');
                 var count = bookingState[counter];
                 button.disabled = (direction === 'decrease' && count <= (counter === 'adults' ? 1 : 0))
-                    || (direction === 'increase' && totalGuests >= 5);
+                    || (direction === 'increase' && totalGuests >= guestLimit)
+                    || (direction === 'increase' && counter === 'adults'
+                        && bookingState.type === 'private' && bookingState.adults >= 5);
             });
         }
 
         function updateBookingReview() {
             var partyParts = [pluralize(bookingState.adults, 'adult', 'adults')];
+            var totalGuests = bookingState.adults + bookingState.children;
+            var guestLimit = getGuestLimit();
+            var isOverLimit = totalGuests > guestLimit;
+
+            if (experienceLegend) {
+                experienceLegend.textContent = bookingState.type === 'private'
+                    ? '01 / BOOK YOUR PRIVATE FIELD ACCESS'
+                    : '01 / BOOK YOUR FIELD ACCESS';
+            }
+            if (vehicleNote) {
+                vehicleNote.textContent = bookingState.type === 'private'
+                    ? 'Private Passes allow up to four passenger vehicles. Choose the primary vehicle below.'
+                    : 'One vehicle per reservation. Every guest must fit in that vehicle with a seat belt.';
+            }
+
+            vehicleButtons.forEach(function (button) {
+                var vehicleLimit = Number(button.getAttribute('data-standard-limit'));
+                button.querySelector('span').textContent = 'Up to ' + vehicleLimit + ' guests';
+            });
+
             if (bookingState.children > 0) {
                 partyParts.push(pluralize(bookingState.children, 'child', 'children'));
             }
+
+            if (!bookingState.vehicleType) {
+                guestLimitNote.textContent = 'Choose the vehicle your party will arrive in.';
+            } else if (bookingState.type === 'private') {
+                guestLimitNote.textContent = 'The Barrens Private Pass allows up to eight guests and five adults.';
+            } else if (bookingState.vehicleType === 'car') {
+                guestLimitNote.textContent = 'Car reservations allow up to five guests.';
+            } else {
+                guestLimitNote.textContent = 'Standard field access allows up to eight guests.';
+            }
+            if (isOverLimit) {
+                guestLimitNote.textContent += ' Remove ' + pluralize(totalGuests - guestLimit, 'guest', 'guests') + ' to continue.';
+            }
+            guestLimitNote.classList.toggle('is-over-limit', isOverLimit);
 
             adultsOutput.textContent = bookingState.adults;
             childrenOutput.textContent = bookingState.children;
             adultRate.textContent = bookingState.type === 'private' ? '/ included' : '/ $15 each';
             reviewExperience.textContent = bookingState.type === 'private'
-                ? 'Private Barrens Pass'
-                : 'Standard field reservation';
-            reviewDate.textContent = bookingState.day ? formatBookingDate(bookingState.day) : 'Choose a date';
+                ? (getTierType() === 'private_presale'
+                    ? 'Private Pass Presale'
+                    : 'Private Barrens Pass')
+                : 'Standard field access';
+            reviewDate.textContent = bookingState.day
+                ? formatBookingDate(bookingState.day + 'T12:00:00-04:00')
+                : 'Choose a date';
             reviewTime.textContent = bookingState.time || 'Choose a time';
             reviewParty.textContent = partyParts.join(', ');
-            reviewTotal.textContent = bookingState.type === 'private'
-                ? '$300'
+            var formattedTotal = bookingState.type === 'private'
+                ? (getTierType() === 'private_presale' ? '$250' : '$300')
                 : '$' + (bookingState.adults * 15);
-            previewSubmit.disabled = !(bookingState.day && bookingState.time);
+            if (privateExperiencePrice) {
+                privateExperiencePrice.textContent = inviteToken
+                    ? '$250 / PARTY PRESALE'
+                    : '$300 / PARTY';
+            }
+            reviewTotal.textContent = formattedTotal;
+            paymentTotal.textContent = formattedTotal;
+            previewSubmit.disabled = !isBookingReady() || bookingState.submitting;
             updateCounterButtons();
         }
 
-        function isSampleTimeSoldOut(day, index) {
-            if (bookingState.type === 'private') {
-                return (day + (index * 2)) % 9 === 0;
-            }
-            return (day + index) % 7 === 0;
+        function getVisibleSlots() {
+            return bookingState.slots.filter(function (slot) {
+                return slot.experience === bookingState.type;
+            });
         }
 
         function renderBookingTimes() {
-            var times = bookingState.type === 'private' ? privateTimes : standardTimes;
+            var slots = getVisibleSlots().filter(function (slot) {
+                return getSlotDay(slot) === bookingState.day;
+            });
+            var waveGroups = new Map();
             timeGrid.innerHTML = '';
 
             if (!bookingState.day) {
@@ -631,38 +1192,92 @@ https://templatemo.com/tm-612-parallax-starter
 
             timeFieldset.disabled = false;
             timePrompt.textContent = bookingState.type === 'private'
-                ? 'Private Pass times reserve the entire two-hour wave.'
-                : 'Each arrival time holds one vehicle for a two-hour reservation.';
+                ? 'THE PRIVATE BARRENS PASS RESERVES THE ENTIRE TWO HOUR WINDOW FOR ONE PARTY UP TO FIVE GUESTS'
+                : 'Four arrival times are offered within each two hour field access window, one car per time slot.';
 
-            times.forEach(function (time, index) {
-                var timeButton = document.createElement('button');
-                var soldOut = isSampleTimeSoldOut(bookingState.day, index);
-                timeButton.type = 'button';
-                timeButton.className = 'booking-time-option';
-                timeButton.textContent = time;
-                timeButton.disabled = soldOut;
-                timeButton.title = soldOut ? time + ' is sold out in this preview' : 'Choose ' + time;
-
-                if (time === bookingState.time) {
-                    timeButton.classList.add('is-selected');
-                    timeButton.setAttribute('aria-pressed', 'true');
-                } else {
-                    timeButton.setAttribute('aria-pressed', 'false');
+            slots.forEach(function (slot) {
+                if (!waveGroups.has(slot.wave_starts_at)) {
+                    waveGroups.set(slot.wave_starts_at, []);
                 }
+                waveGroups.get(slot.wave_starts_at).push(slot);
+            });
 
-                timeButton.addEventListener('click', function () {
-                    bookingState.time = time;
-                    previewMessage.textContent = '';
-                    renderBookingTimes();
-                    updateBookingReview();
-                });
-                timeGrid.appendChild(timeButton);
+            bookingState.privateBookedWaves.forEach(function (waveStartsAt) {
+                if (getSlotDay({ starts_at: waveStartsAt }) === bookingState.day && !waveGroups.has(waveStartsAt)) {
+                    waveGroups.set(waveStartsAt, []);
+                }
+            });
+
+            Array.from(waveGroups.keys()).sort().forEach(function (waveStartsAt) {
+                var waveSlots = waveGroups.get(waveStartsAt);
+                var isPrivateBooked = bookingState.privateBookedWaves.indexOf(waveStartsAt) !== -1;
+                var waveLabel = formatWaveTime(waveStartsAt);
+                var wave = document.createElement('div');
+                var waveHeading = document.createElement('div');
+                var waveTime = document.createElement('strong');
+                var waveNote = document.createElement('span');
+                var waveOptions = document.createElement('div');
+                wave.className = 'booking-time-wave';
+                wave.classList.toggle('is-private-booked', isPrivateBooked);
+                wave.setAttribute('role', 'group');
+                wave.setAttribute('aria-label', waveLabel + ' two hour window' + (isPrivateBooked ? ', Private Barrens Pass booked' : ''));
+                if (isPrivateBooked) {
+                    wave.setAttribute('aria-disabled', 'true');
+                }
+                waveHeading.className = 'booking-time-wave-heading';
+                waveTime.textContent = waveLabel;
+                waveNote.textContent = isPrivateBooked
+                    ? 'PRIVATE WINDOW'
+                    : (waveLabel === '6 PM' ? 'SUNSET WINDOW' : 'TWO HOUR WINDOW');
+                waveOptions.className = 'booking-time-wave-options';
+                waveHeading.appendChild(waveTime);
+                waveHeading.appendChild(waveNote);
+                wave.appendChild(waveHeading);
+
+                if (isPrivateBooked) {
+                    var bookedMessage = document.createElement('strong');
+                    bookedMessage.className = 'booking-private-booked-message';
+                    bookedMessage.textContent = 'PRIVATE PASS BOOKED';
+                    waveOptions.appendChild(bookedMessage);
+                } else {
+                    waveSlots.sort(function (firstSlot, secondSlot) {
+                        return firstSlot.starts_at.localeCompare(secondSlot.starts_at);
+                    }).forEach(function (slot) {
+                        var timeButton = document.createElement('button');
+                        var time = formatBookingTime(slot.starts_at);
+                        timeButton.type = 'button';
+                        timeButton.className = 'booking-time-option';
+                        timeButton.textContent = time;
+                        timeButton.title = 'Choose ' + time;
+
+                        if (slot.id === bookingState.slotId) {
+                            timeButton.classList.add('is-selected');
+                            timeButton.setAttribute('aria-pressed', 'true');
+                        } else {
+                            timeButton.setAttribute('aria-pressed', 'false');
+                        }
+
+                        timeButton.addEventListener('click', function () {
+                            bookingState.time = time;
+                            bookingState.slotId = slot.id;
+                            previewMessage.textContent = '';
+                            renderBookingTimes();
+                            updateBookingReview();
+                            initializeTurnstile();
+                            initializeSquarePayment();
+                        });
+                        waveOptions.appendChild(timeButton);
+                    });
+                }
+                wave.appendChild(waveOptions);
+                timeGrid.appendChild(wave);
             });
         }
 
-        function selectBookingDay(day, button) {
-            bookingState.day = day;
+        function selectBookingDay(dayKey, button) {
+            bookingState.day = dayKey;
             bookingState.time = null;
+            bookingState.slotId = null;
             previewMessage.textContent = '';
             calendarDays.querySelectorAll('.booking-calendar-day').forEach(function (dayButton) {
                 var isSelected = dayButton === button;
@@ -673,39 +1288,174 @@ https://templatemo.com/tm-612-parallax-starter
             updateBookingReview();
         }
 
-        for (var day = 1; day <= 31; day += 1) {
+        function renderBookingCalendar() {
+            var visibleDays = new Set(getVisibleSlots().map(getSlotDay));
+            calendarDays.innerHTML = '';
+
+            for (var day = 1; day <= 31; day += 1) {
             var date = new Date(2027, 7, day);
+            var dayKey = '2027-08-' + String(day).padStart(2, '0');
             var dateButton = document.createElement('button');
             dateButton.type = 'button';
             dateButton.className = 'booking-calendar-day';
             dateButton.textContent = day;
-            dateButton.disabled = date.getDay() === 0;
-            dateButton.setAttribute('aria-label', formatBookingDate(day) + (dateButton.disabled ? ', closed' : ', available'));
-            dateButton.setAttribute('aria-pressed', 'false');
+            dateButton.disabled = !visibleDays.has(dayKey);
+            dateButton.setAttribute('aria-label', formatBookingDate(date) + (dateButton.disabled ? ', unavailable' : ', available'));
+            dateButton.setAttribute('aria-pressed', bookingState.day === dayKey ? 'true' : 'false');
+            dateButton.classList.toggle('is-selected', bookingState.day === dayKey);
 
-            (function (bookingDay, bookingDayButton) {
+            (function (bookingDayKey, bookingDayButton) {
                 bookingDayButton.addEventListener('click', function () {
-                    selectBookingDay(bookingDay, bookingDayButton);
+                    selectBookingDay(bookingDayKey, bookingDayButton);
                 });
-            }(day, dateButton));
+            }(dayKey, dateButton));
 
             calendarDays.appendChild(dateButton);
+            }
         }
+
+        function getLocalPreviewPrivateBookedWaves() {
+            return [
+                '2027-08-03T12:00:00-04:00',
+                '2027-08-07T09:00:00-04:00',
+                '2027-08-07T12:00:00-04:00',
+                '2027-08-07T15:00:00-04:00',
+                '2027-08-07T18:00:00-04:00'
+            ];
+        }
+
+        function getLocalPreviewSlots() {
+            var slots = [];
+            var slotNumber = 0;
+            var privateBookedWaves = new Set(getLocalPreviewPrivateBookedWaves());
+            [2, 3, 4, 5, 6, 7, 9].forEach(function (day) {
+                [6, 9, 12, 15, 18].forEach(function (hour) {
+                    var date = '2027-08-' + String(day).padStart(2, '0');
+                    var time = String(hour).padStart(2, '0') + ':00:00-04:00';
+                    var waveStartsAt = date + 'T' + time;
+                    if (privateBookedWaves.has(waveStartsAt)) {
+                        return;
+                    }
+                    slotNumber += 1;
+                    slots.push({
+                        id: 'preview-private-' + slotNumber,
+                        starts_at: waveStartsAt,
+                        wave_starts_at: waveStartsAt,
+                        experience: 'private'
+                    });
+                    [0, 10, 20, 30].forEach(function (minute) {
+                        slotNumber += 1;
+                        slots.push({
+                            id: 'preview-standard-' + slotNumber,
+                            starts_at: date + 'T' + String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0') + ':00-04:00',
+                            wave_starts_at: waveStartsAt,
+                            experience: 'standard'
+                        });
+                    });
+                });
+            });
+            return slots;
+        }
+
+        function useLocalPreviewAvailability() {
+            var isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+            if (!window.THE_BARRENS_LOCAL_PREVIEW || !isLocal) {
+                return false;
+            }
+            bookingState.slots = getLocalPreviewSlots();
+            bookingState.privateBookedWaves = getLocalPreviewPrivateBookedWaves();
+            bookingState.availabilityLoaded = true;
+            availabilityMessage.textContent = 'Local preview availability only. These times are not live reservations.';
+            availabilityRetry.hidden = true;
+            renderBookingCalendar();
+            renderBookingTimes();
+            updateBookingReview();
+            return true;
+        }
+
+        function loadAvailability() {
+            if (!reservationApi) {
+                if (useLocalPreviewAvailability()) {
+                    return Promise.resolve();
+                }
+                availabilityMessage.textContent = 'Online reservations are not configured yet. Please check back soon.';
+                availabilityRetry.hidden = true;
+                renderBookingCalendar();
+                return Promise.resolve();
+            }
+
+            availabilityMessage.textContent = 'Loading open field windows...';
+            availabilityRetry.hidden = true;
+            return fetch(reservationApi, { headers: { Accept: 'application/json' } })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('Availability request failed');
+                    }
+                    return response.json();
+                })
+                .then(function (data) {
+                    bookingState.slots = Array.isArray(data.slots) ? data.slots : [];
+                    bookingState.privateBookedWaves = Array.isArray(data.privateBookedWaves)
+                        ? data.privateBookedWaves
+                        : [];
+                    bookingState.privatePresaleExpiresAt =
+                        typeof data.privatePresaleExpiresAt === 'string'
+                            ? data.privatePresaleExpiresAt
+                            : null;
+                    bookingState.availabilityLoaded = true;
+                    availabilityMessage.textContent = bookingState.slots.length
+                        ? ''
+                        : 'No field windows are open right now. Please check back as crop conditions develop.';
+                    availabilityRetry.hidden = true;
+                    renderBookingCalendar();
+                    renderBookingTimes();
+                    updateBookingReview();
+                })
+                .catch(function () {
+                    if (useLocalPreviewAvailability()) {
+                        return;
+                    }
+                    availabilityMessage.textContent = 'Open times could not be loaded. Please try again.';
+                    availabilityRetry.hidden = false;
+                    renderBookingCalendar();
+                });
+        }
+
+        availabilityRetry.addEventListener('click', loadAvailability);
 
         experienceButtons.forEach(function (button) {
             button.addEventListener('click', function () {
                 bookingState.type = button.getAttribute('data-booking-type');
+                bookingState.day = null;
                 bookingState.time = null;
+                bookingState.slotId = null;
                 previewMessage.textContent = '';
                 experienceButtons.forEach(function (option) {
                     var isSelected = option === button;
                     option.classList.toggle('is-selected', isSelected);
                     option.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
                 });
+                renderBookingCalendar();
                 renderBookingTimes();
                 updateBookingReview();
             });
         });
+
+        customerName.addEventListener('input', updateBookingReview);
+        customerEmail.addEventListener('input', updateBookingReview);
+        vehicleButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                bookingState.vehicleType = button.getAttribute('data-booking-vehicle');
+                previewMessage.textContent = '';
+                vehicleButtons.forEach(function (option) {
+                    var isSelected = option === button;
+                    option.classList.toggle('is-selected', isSelected);
+                    option.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+                });
+                updateBookingReview();
+            });
+        });
+        paymentRetry.addEventListener('click', initializeSquarePayment);
 
         counterButtons.forEach(function (button) {
             button.addEventListener('click', function () {
@@ -719,83 +1469,140 @@ https://templatemo.com/tm-612-parallax-starter
 
         bookingForm.addEventListener('submit', function (event) {
             event.preventDefault();
-            previewMessage.textContent = 'Preview complete. Live checkout will open here once secure booking is connected.';
-        });
-
-        function openBookingModal(trigger) {
-            var requestedType = trigger.getAttribute('data-booking-open') || 'standard';
-            var requestedOption = bookingForm.querySelector('[data-booking-type="' + requestedType + '"]');
-            lastBookingTrigger = trigger;
-            clearTimeout(bookingCloseTimer);
-
-            if (requestedOption) {
-                requestedOption.click();
+            if (!isBookingReady()) {
+                bookingForm.reportValidity();
+                previewMessage.textContent = 'Choose a date, time, vehicle, complete your contact details, and finish security verification.';
+                return;
             }
 
-            bookingModal.hidden = false;
-            bookingModal.scrollTop = 0;
-            document.body.classList.add('booking-modal-open');
-            requestAnimationFrame(function () {
-                requestAnimationFrame(function () {
-                    bookingModal.classList.add('is-visible');
-                    bookingCloseButton.focus();
+            bookingState.submitting = true;
+            previewSubmit.textContent = 'PROCESSING PAYMENT...';
+            previewMessage.textContent = 'Securing your reservation...';
+            updateBookingReview();
+
+            var nameParts = customerName.value.trim().split(/\s+/);
+            var billingContact = {
+                givenName: nameParts.shift() || '',
+                familyName: nameParts.join(' '),
+                email: customerEmail.value.trim(),
+                countryCode: 'US'
+            };
+            var heldReservation;
+
+            return fetch(squareConfig.holdApi, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({
+                    slot_id: bookingState.slotId,
+                    tier_type: getTierType(),
+                    adult_count: bookingState.adults,
+                    child_count: bookingState.children,
+                    vehicle_type: bookingState.vehicleType,
+                    guest_name: customerName.value.trim(),
+                    guest_email: customerEmail.value.trim(),
+                    turnstile_token: turnstileToken,
+                    invite_token: inviteToken || null,
+                    website_url: websiteHoneypot.value,
+                    form_rendered_at: formRenderedAt
+                })
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data.error || 'Reservation could not be held.');
+                    }
+                    return data;
                 });
+            }).then(function (hold) {
+                heldReservation = hold;
+                reviewTotal.textContent = '$' + hold.amount;
+                paymentTotal.textContent = '$' + hold.amount;
+                previewMessage.textContent = 'Verifying your card securely...';
+                return squareCard.tokenize({
+                    amount: hold.amount,
+                    currencyCode: hold.currency,
+                    intent: 'CHARGE',
+                    customerInitiated: true,
+                    sellerKeyedIn: false,
+                    billingContact: billingContact
+                });
+            }).then(function (tokenization) {
+                if (tokenization.status !== 'OK' || !tokenization.token) {
+                    throw new Error('Card details could not be verified. Please check them and try again.');
+                }
+                return squarePayments.verifyBuyer(tokenization.token, {
+                    amount: heldReservation.amount,
+                    currencyCode: heldReservation.currency,
+                    intent: 'CHARGE',
+                    billingContact: billingContact
+                }).then(function (verification) {
+                    return {
+                        sourceId: tokenization.token,
+                        verificationToken: verification.token
+                    };
+                });
+            }).then(function (paymentTokens) {
+                return fetch(squareConfig.paymentApi, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({
+                        reservation_id: heldReservation.reservation_id,
+                        source_id: paymentTokens.sourceId,
+                        verification_token: paymentTokens.verificationToken
+                    })
+                });
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data.error || 'Payment could not be completed.');
+                    }
+                    return data;
+                });
+            }).then(function (data) {
+                previewMessage.textContent = 'Payment received. Waiting for signed confirmation...';
+                return waitForReservationConfirmation(data, 0);
+            }).then(function (data) {
+                bookingState.submitting = false;
+                bookingState.completed = true;
+                previewSubmit.textContent = data.status === 'confirmed'
+                    ? 'RESERVATION CONFIRMED'
+                    : 'PAYMENT RECEIVED';
+                previewMessage.textContent = data.status === 'confirmed'
+                    ? 'Payment verified. Reservation ' + data.reservation_id + ' is confirmed.'
+                    : 'Payment received. Signed confirmation is processing.';
+                updateBookingReview();
+                showBookingConfirmation(data);
+            }).catch(function (error) {
+                bookingState.submitting = false;
+                previewSubmit.innerHTML = 'PAY &amp; CONFIRM <span aria-hidden="true">&rarr;</span>';
+                previewMessage.textContent = error.message;
+                turnstileToken = '';
+                if (window.turnstile && turnstileWidgetId !== null) {
+                    window.turnstile.reset(turnstileWidgetId);
+                }
+                loadAvailability();
+                updateBookingReview();
             });
+        });
+
+        var bookingResult = new URLSearchParams(window.location.search).get('booking');
+        if (bookingResult === 'success') {
+            previewMessage.textContent = 'Payment received. Your confirmation is on its way by email.';
+        } else if (bookingResult === 'cancelled') {
+            previewMessage.textContent = 'Checkout was cancelled. No payment was taken.';
         }
 
-        function closeBookingModal() {
-            bookingModal.classList.remove('is-visible');
-            document.body.classList.remove('booking-modal-open');
-            bookingCloseTimer = setTimeout(function () {
-                bookingModal.hidden = true;
-                if (lastBookingTrigger) {
-                    lastBookingTrigger.focus();
-                }
-            }, 220);
-        }
-
-        bookingLaunchButtons.forEach(function (button) {
-            button.addEventListener('click', function () {
-                openBookingModal(button);
-            });
-        });
-
-        bookingCloseButton.addEventListener('click', closeBookingModal);
-
-        bookingModal.addEventListener('click', function (event) {
-            if (event.target === bookingModal) {
-                closeBookingModal();
-            }
-        });
-
-        document.addEventListener('keydown', function (event) {
-            if (bookingModal.hidden) {
-                return;
-            }
-
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                closeBookingModal();
-                return;
-            }
-
-            if (event.key === 'Tab') {
-                var focusableElements = bookingModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
-                var firstFocusable = focusableElements[0];
-                var lastFocusable = focusableElements[focusableElements.length - 1];
-
-                if (event.shiftKey && document.activeElement === firstFocusable) {
-                    event.preventDefault();
-                    lastFocusable.focus();
-                } else if (!event.shiftKey && document.activeElement === lastFocusable) {
-                    event.preventDefault();
-                    firstFocusable.focus();
-                }
-            }
-        });
-
+        renderBookingCalendar();
         renderBookingTimes();
         updateBookingReview();
+
+        var requestedExperience = new URLSearchParams(window.location.search).get('experience');
+        var requestedExperienceButton = bookingForm.querySelector(
+            '[data-booking-type="' + (requestedExperience === 'private' ? 'private' : 'standard') + '"]'
+        );
+        if (requestedExperienceButton) {
+            requestedExperienceButton.click();
+        }
+        loadAvailability();
     }
 
     // --- Get Updates Popup ---

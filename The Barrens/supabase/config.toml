@@ -1,0 +1,20 @@
+[functions.reservations]
+verify_jwt = false
+
+[functions.create-reservation-hold]
+verify_jwt = false
+
+[functions.reservation-status]
+verify_jwt = false
+
+[functions.process-square-payment]
+verify_jwt = false
+
+[functions.square-webhook]
+verify_jwt = false
+
+[functions.reconcile-square-payments]
+verify_jwt = true
+
+[functions.admin]
+verify_jwt = false

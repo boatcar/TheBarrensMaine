@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>U-Pick Reservations | The Barrens</title>
+    <meta name="description" content="Reserve a two hour wild blueberry picking window or Private Barrens Pass at The Barrens in Stockton Springs, Maine.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;600;700&family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="thebarrens-parallax-starter.css?v=263">
+</head>
+<body class="editorial-page-body detail-page-body upick-page-body reservations-page-body">
+    <nav id="templatemo-nav">
+        <div class="nav-container">
+            <a href="welcomehome.html" class="nav-logo" aria-label="The Barrens home"><img src="images/barrens-logo.png" alt="The Barrens logo" class="logo-image"></a>
+            <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation"><span></span><span></span><span></span></button>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="welcomehome.html">HOME</a></li>
+                <li><a href="about.html">ABOUT</a></li>
+                <li><a href="upick.html" class="active">U PICK BLUEBERRIES</a></li>
+                <li><a href="faq.html">FAQ</a></li>
+                <li><a href="contact.html">CONTACT</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="detail-page-shell reservation-page-shell">
+        <header class="upick-page-intro">
+            <p class="eyebrow text-dark">AUGUST 2027 / THE BARRENS U-PICK BLUEBERRY EXPERIENCE / MID COAST MAINE</p>
+            <h1>RESERVE YOUR<br>SPACE TODAY</h1>
+        </header>
+
+        <section class="reservation-page-booking" id="reserve" aria-label="Reservation details and booking">
+            <div class="reservation-booking-inner">
+                <header class="upick-booking-heading reservation-booking-heading">
+                    <div class="reservation-booking-copy">
+                        <p>Field access is by reservation only. We limit each two hour window to four vehicles, leaving plenty of room to spread out and pick at your own pace. Your window begins at the arrival time you select. Arriving late does not extend the reservation, so please plan to be here at your scheduled time. Standard field access is $15 per adult, and children 12 and under pick free. Each reservation is limited to one passenger vehicle and up to eight guests. Commercial passenger vans, tour vans, and buses are not permitted. Field access fees help us cover the cost of agritourism insurance and the ongoing care of the barrens while keeping each window intentionally small.</p>
+                    </div>
+                </header>
+
+                <form class="upick-booking-form" id="upickBookingForm">
+                    <fieldset class="booking-experience">
+                        <legend id="bookingExperienceLegend">01 / BOOK YOUR FIELD ACCESS</legend>
+                        <div class="booking-experience-options">
+                            <button type="button" class="booking-experience-option is-selected" data-booking-type="standard" aria-pressed="true">
+                                <span>STANDARD FIELD ACCESS</span>
+                                <strong>$15 / ADULT</strong>
+                                <small>Shared field window. One vehicle.</small>
+                            </button>
+                            <button type="button" class="booking-experience-option" data-booking-type="private" aria-pressed="false">
+                                <span>PRIVATE BARRENS PASS</span>
+                                <strong>$300 / PARTY</strong>
+                                <small>Two full hours of private field access, plus skate lounge access. Up to four passenger vehicles, eight guests, and five adults. The Barrens Welcome Pack included for each adult guest.</small>
+                            </button>
+                        </div>
+                    </fieldset>
+
+                    <div class="booking-schedule" aria-label="Choose your date and arrival time">
+                        <fieldset class="booking-calendar-fieldset">
+                            <legend>02 / Choose a date</legend>
+                            <div class="booking-calendar" aria-label="August 2027 reservation calendar">
+                                <div class="booking-calendar-header"><strong>AUGUST 2027</strong><span>MONDAY–SATURDAY</span></div>
+                                <div class="booking-calendar-weekdays" aria-hidden="true">
+                                    <span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span>
+                                </div>
+                                <div class="booking-calendar-days" id="bookingCalendarDays"></div>
+                            </div>
+                            <p class="booking-field-note" id="bookingAvailabilityMessage" role="status" aria-live="polite"></p>
+                            <button type="button" class="btn-scroll booking-availability-retry" id="bookingAvailabilityRetry" hidden>RETRY AVAILABILITY</button>
+                        </fieldset>
+
+                        <fieldset class="booking-times-fieldset" disabled>
+                            <legend>03 / Choose an arrival time</legend>
+                            <p class="booking-field-note" id="bookingTimePrompt">Select an available date to see arrival times.</p>
+                            <div class="booking-time-grid" id="bookingTimeGrid"></div>
+                        </fieldset>
+                    </div>
+
+                    <fieldset class="booking-guests-fieldset">
+                        <legend>04 / Select your party size</legend>
+                        <p class="booking-field-note booking-primary-note" id="bookingVehicleNote">One vehicle per reservation. Every guest must fit in that vehicle with a seat belt.</p>
+                        <div class="booking-party-layout">
+                            <div class="booking-vehicle-group">
+                                <p class="booking-control-label" id="bookingVehicleLabel">Vehicle</p>
+                                <div class="booking-vehicle-options" role="group" aria-labelledby="bookingVehicleLabel">
+                                    <button type="button" class="booking-vehicle-option" data-booking-vehicle="car" data-standard-limit="5" aria-pressed="false"><strong>Car</strong><span>Up to 5 guests</span></button>
+                                    <button type="button" class="booking-vehicle-option" data-booking-vehicle="suv" data-standard-limit="8" aria-pressed="false"><strong>SUV</strong><span>Up to 8 guests</span></button>
+                                    <button type="button" class="booking-vehicle-option" data-booking-vehicle="minivan" data-standard-limit="8" aria-pressed="false"><strong>Mini Van</strong><span>Up to 8 guests</span></button>
+                                </div>
+                            </div>
+                            <div class="booking-guest-controls">
+                                <div class="booking-guest-row">
+                                    <div><strong>Adults</strong><span>Ages 13+ <b id="bookingAdultRate">/ $15 each</b></span></div>
+                                    <div class="booking-stepper" aria-label="Number of adults">
+                                        <button type="button" data-counter="adults" data-direction="decrease" aria-label="Remove one adult">&minus;</button>
+                                        <output id="bookingAdults" aria-live="polite">1</output>
+                                        <button type="button" data-counter="adults" data-direction="increase" aria-label="Add one adult">+</button>
+                                    </div>
+                                </div>
+                                <div class="booking-guest-row">
+                                    <div><strong>Children</strong><span>Under 13 / free</span></div>
+                                    <div class="booking-stepper" aria-label="Number of children">
+                                        <button type="button" data-counter="children" data-direction="decrease" aria-label="Remove one child">&minus;</button>
+                                        <output id="bookingChildren" aria-live="polite">0</output>
+                                        <button type="button" data-counter="children" data-direction="increase" aria-label="Add one child">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="booking-visually-hidden" id="bookingGuestLimit" role="status" aria-live="polite"></p>
+                        <p class="booking-field-note booking-party-requirements">Every party needs at least one adult. Commercial passenger vans and buses are not permitted.</p>
+                    </fieldset>
+
+                    <fieldset class="booking-contact-fieldset">
+                        <legend>05 / Your contact details</legend>
+                        <div class="booking-contact-grid">
+                            <label for="bookingName">Name<input type="text" id="bookingName" name="name" autocomplete="name" maxlength="120" required></label>
+                            <label for="bookingEmail">Email<input type="email" id="bookingEmail" name="email" autocomplete="email" maxlength="254" required></label>
+                        </div>
+                        <label class="booking-honeypot" aria-hidden="true" inert hidden>Website
+                            <input type="text" id="bookingWebsite" name="website_url" autocomplete="off" tabindex="-1" aria-hidden="true">
+                        </label>
+                        <p class="booking-field-note">Your confirmation and arrival details will be sent to this email.</p>
+                    </fieldset>
+
+                    <section class="booking-checkout-layout" aria-label="Secure checkout">
+                        <fieldset class="booking-payment-fieldset">
+                            <legend>06 / Secure checkout</legend>
+                            <div class="booking-payment-panel">
+                                <div class="booking-payment-method-header">
+                                    <div class="booking-payment-method-copy">
+                                        <span class="booking-payment-radio" aria-hidden="true"></span>
+                                        <div>
+                                            <strong>Credit or debit card</strong>
+                                            <small>Encrypted card payment</small>
+                                        </div>
+                                    </div>
+                                    <div class="booking-card-brands" aria-label="Accepted cards">
+                                        <span>VISA</span>
+                                        <span>MC</span>
+                                        <span>AMEX</span>
+                                    </div>
+                                </div>
+                                <div class="booking-payment-panel-body">
+                                    <p class="booking-payment-intro">Enter your card details to securely reserve this field window.</p>
+                                    <div class="booking-card-container" id="bookingCardContainer"></div>
+                                    <p class="booking-payment-security">Your card details are encrypted and sent directly to Square. They never pass through our servers.</p>
+                                    <div id="bookingTurnstile" class="booking-turnstile"></div>
+                                    <p class="booking-field-note booking-payment-message" id="bookingPaymentMessage" role="status" aria-live="polite"></p>
+                                    <button type="button" class="btn-scroll booking-payment-retry" id="bookingPaymentRetry" hidden>RETRY SECURE PAYMENT</button>
+                                </div>
+                            </div>
+                            <p class="booking-payment-policy">Cancel more than 72 hours before arrival for a full refund. Weather closures qualify for a refund or reschedule.</p>
+                        </fieldset>
+
+                        <aside class="booking-review" aria-labelledby="bookingReviewTitle">
+                            <div>
+                                <p class="eyebrow" id="bookingReviewTitle">ORDER SUMMARY</p>
+                                <div class="booking-order-item">
+                                    <span class="booking-order-item-mark" aria-hidden="true">B</span>
+                                    <div>
+                                        <strong id="bookingReviewExperience">Standard field access</strong>
+                                        <small>One reserved field window</small>
+                                    </div>
+                                </div>
+                                <dl>
+                                    <div><dt>Date</dt><dd id="bookingReviewDate">Choose a date</dd></div>
+                                    <div><dt>Arrival</dt><dd id="bookingReviewTime">Choose a time</dd></div>
+                                    <div><dt>Party</dt><dd id="bookingReviewParty">1 adult</dd></div>
+                                </dl>
+                                <p class="booking-berry-note">Winnowed berries are purchased separately onsite at $3/lb.</p>
+                            </div>
+                            <div class="booking-review-total">
+                                <div class="booking-order-subtotal"><span>Subtotal</span><strong id="bookingPaymentTotal">$15</strong></div>
+                                <div class="booking-order-grand-total"><span>Total</span><strong id="bookingReviewTotal">$15</strong></div>
+                                <button type="submit" id="bookingPreviewSubmit" disabled>PAY &amp; CONFIRM <span aria-hidden="true">&rarr;</span></button>
+                                <small>SECURE ENCRYPTED PAYMENT</small>
+                                <p id="bookingPreviewMessage" role="status" aria-live="polite"></p>
+                            </div>
+                        </aside>
+                    </section>
+                </form>
+
+                <section class="booking-confirmation" id="bookingConfirmation" aria-labelledby="bookingConfirmationTitle" tabindex="-1" hidden>
+                    <p class="eyebrow">RESERVATION CONFIRMED</p>
+                    <h2 id="bookingConfirmationTitle">Your field window is reserved.</h2>
+                    <p class="booking-confirmation-intro">A confirmation and arrival details have been sent to <strong id="bookingConfirmationEmail"></strong>.</p>
+                    <dl>
+                        <div><dt>Confirmation</dt><dd id="bookingConfirmationId"></dd></div>
+                        <div><dt>Experience</dt><dd id="bookingConfirmationExperience"></dd></div>
+                        <div><dt>Date</dt><dd id="bookingConfirmationDate"></dd></div>
+                        <div><dt>Arrival</dt><dd id="bookingConfirmationTime"></dd></div>
+                        <div><dt>Party</dt><dd id="bookingConfirmationParty"></dd></div>
+                        <div><dt>Amount paid</dt><dd id="bookingConfirmationTotal"></dd></div>
+                    </dl>
+                    <p class="booking-confirmation-note">Please arrive at your selected time. Arriving late does not extend your reservation.</p>
+                    <div class="booking-confirmation-actions">
+                        <a class="btn-scroll" id="bookingConfirmationReceipt" href="#" target="_blank" rel="noopener noreferrer" hidden>VIEW RECEIPT</a>
+                        <a class="btn-scroll" href="upick.html">RETURN TO U PICK</a>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <section class="reservation-assurance" aria-label="Reservation policies">
+            <div><span>01</span><strong>Small by design</strong><p>Capped at four vehicles per standard window, our reservation only model guarantees quiet, exclusive access to our wild lowbush blueberry fields.</p></div>
+            <div><span>02</span><strong>Weather considered</strong><p>If weather forces us to close, you may choose a full refund or reschedule at a later date. Because our harvest is brief and dates are booked in advance, we cannot guarantee another opening this season. We can gladly offer priority booking for next year’s harvest.</p></div>
+            <div><span>03</span><strong>Plans change</strong><p>Cancel more than 72 hours before arrival for a full refund. That notice gives us time to release your exclusive picking window to another guest.</p></div>
+        </section>
+    </main>
+
+    <footer id="templatemo-footer"><div class="footer-inner"><div class="footer-place"><strong>THE BARRENS</strong><span>STOCKTON SPRINGS</span></div><div class="footer-meta"><nav class="footer-links" aria-label="Footer navigation"><a href="contact.html">CONTACT</a><a href="https://www.instagram.com/thebarrensmaine" target="_blank" rel="noopener noreferrer">INSTAGRAM</a></nav><p class="footer-copy">&copy; 2026 Sessa Farms LLC</p></div></div></footer>
+    <script src="reservation-config.js?v=4"></script>
+    <script src="thebarrens-parallax-script.js?v=72"></script>
+</body>
+</html>

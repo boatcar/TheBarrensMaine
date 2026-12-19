@@ -1,0 +1,310 @@
+# Reservation deployment
+
+## First deployment
+
+1. Check whether the project is fresh in the Supabase SQL Editor:
+
+   ```sql
+   SELECT
+       to_regclass('public.reservation_slots') AS reservation_slots,
+       to_regclass('public.reservations') AS reservations,
+       to_regprocedure(
+           'public.create_reservation_hold(uuid,text,text,integer,integer,text)'
+       ) AS hold_function;
+   ```
+
+   Run `reservation_schema.sql` only when all three results are `NULL`. For an
+   existing project, use a migration instead of rerunning the fresh schema.
+2. Run `add_square_webhook_reconciliation.sql`. It adds idempotent Square event
+   tracking and ordered payment/refund reconciliation.
+3. Run `add_payment_rate_limits.sql`. It adds the `consume_rate_limit` function
+   the payment function uses to throttle card-testing attempts per IP and email.
+   The payment function fails closed (HTTP 503) if this is missing.
+4. Run `harden_reservation_infrastructure.sql`. It moves all internal state into
+   `app_private`, adds server-owned pricing, single-use presale invites,
+   ten-minute holds, webhook integrity checks, an accounting ledger with no
+   database-enforced allocation percentage, and the one-minute hold sweeper.
+   For a project that has already run the hardened migration, run
+   `update_reservation_business_rules.sql` to apply the finalized pricing,
+   vehicle, wave-capacity, presale-cutoff, and accounting rules.
+5. Run `verify_hardened_infrastructure.sql`. It tests private-schema isolation,
+   server pricing, ten-minute holds, mutual exclusion, one-time presale invites,
+   exact webhook payment matching, replay freshness, and nullable downstream
+   foundation allocations, then rolls back all test data. The result must include
+   `PASS: hardened reservation infrastructure checks succeeded`.
+6. Run `add_admin_rescheduling.sql`, then
+   `verify_admin_rescheduling.sql`. The verification must include
+   `PASS: admin rescheduling checks succeeded`.
+7. Run `verify_payment_confirmation_race.sql`. The result must include
+   `PASS: payment confirmation race checks succeeded`.
+8. Run `verify_payment_rate_limits.sql`. The result must include
+   `PASS: payment rate limit checks succeeded`.
+9. Run `seed_reservation_slots.sql`. It idempotently creates 520 vehicle slots
+   across 130 August 2027 Monday-Saturday waves, plus one mutually exclusive
+   Private Pass option per wave. All inventory starts with `is_open = false`.
+10. Open only dates that are ready to sell by updating `is_open` for the approved
+   date range. Each two-hour wave has one `private` row at `wave_starts_at` and
+   four `standard` rows with distinct arrival times inside that wave.
+11. Install the Supabase CLI, link the project, and set the server secrets:
+
+   ```powershell
+   supabase login
+   supabase link --project-ref PROJECT_REF
+   supabase secrets set SQUARE_ACCESS_TOKEN=... SQUARE_LOCATION_ID=... SQUARE_ENVIRONMENT=production SITE_URL=https://thebarrensmaine.com TURNSTILE_SECRET_KEY=... PRIVATE_PASS_INVITE_JWT_SECRET=... RECONCILIATION_SECRET=...
+   ```
+
+   Optional secrets:
+
+   - `ALLOWED_ORIGINS` - comma-separated extra browser origins that may call
+     the functions, for example a Cloudflare Pages preview URL
+     (`https://the-barrens.pages.dev`). `SITE_URL` is always allowed.
+   - `RATE_LIMIT_SALT` - any long random string used to hash IPs and emails in
+     the rate-limit table. Defaults to the service role key if unset.
+
+12. Deploy the reservation functions (the `_shared` folder is bundled automatically):
+
+   ```powershell
+   supabase functions deploy reservations
+   supabase functions deploy create-reservation-hold
+   supabase functions deploy reservation-status
+   supabase functions deploy process-square-payment
+   supabase functions deploy square-webhook
+   supabase functions deploy reconcile-square-payments
+   supabase functions deploy admin
+   ```
+
+13. In Square Developer Dashboard, create a webhook subscription with this exact
+    notification URL:
+
+   ```text
+   https://PROJECT_REF.supabase.co/functions/v1/square-webhook
+   ```
+
+   Subscribe to `payment.created`, `payment.updated`, `refund.created`, and
+   `refund.updated`. Add the subscription's signature key and exact notification
+   URL to Supabase Edge Function secrets as `SQUARE_WEBHOOK_SIGNATURE_KEY` and
+   `SQUARE_WEBHOOK_NOTIFICATION_URL`. Never expose the signature key in browser code.
+14. Send a Square test notification. The webhook must return HTTP 200 and create
+    a completed row in `app_private.processed_webhooks`.
+15. Set the explicit Square environment, public Application ID, Location ID,
+    SDK URL, hold endpoint,
+    status endpoint, payment endpoint, and Cloudflare Turnstile site key in
+    `reservation-config.js`. These identifiers are safe to expose; never put a
+    secret key there.
+
+   ```javascript
+   window.THE_BARRENS_SQUARE = {
+       environment: 'production',
+       applicationId: 'sq0idp-...',
+       locationId: '...',
+       sdkUrl: 'https://web.squarecdn.com/v1/square.js',
+       holdApi: 'https://PROJECT_REF.supabase.co/functions/v1/create-reservation-hold',
+       statusApi: 'https://PROJECT_REF.supabase.co/functions/v1/reservation-status',
+       paymentApi: 'https://PROJECT_REF.supabase.co/functions/v1/process-square-payment'
+   };
+   ```
+16. Set `THE_BARRENS_RESERVATION_API` in `reservation-config.js` to:
+
+   ```text
+   https://PROJECT_REF.supabase.co/functions/v1/reservations
+   ```
+
+17. Create the Cloudflare Turnstile widget for `thebarrensmaine.com`, set its
+    public site key in `reservation-config.js`, and keep its secret only in
+    `TURNSTILE_SECRET_KEY`.
+18. Create Vault secrets named `reconciliation_function_url`,
+    `reconciliation_function_jwt`, and `reconciliation_secret`, then run
+    `configure_reconciliation_cron.sql`. The cron invokes reconciliation daily
+    at 05:00 UTC.
+19. Update the `connect-src` entry in the site root `_headers` file so the
+    Content Security Policy allows `https://PROJECT_REF.supabase.co`. Cloudflare
+    Pages applies `_headers` and `_redirects` from the deployed site root.
+
+Set `sdkUrl` to `https://web.squarecdn.com/v1/square.js` in production. For
+sandbox testing, use `https://sandbox.web.squarecdn.com/v1/square.js`, sandbox
+credentials, and `SQUARE_ENVIRONMENT=sandbox`. Do not mix sandbox and
+production identifiers. The browser refuses Sandbox configuration on
+`thebarrensmaine.com`, and Edge Functions fail closed when
+`SQUARE_ENVIRONMENT` is absent or invalid. The SDK is loaded only after a guest
+selects a slot.
+
+## Security model
+
+- Card data never touches this site or Supabase. The server first creates a
+  ten-minute, database-priced hold. Square tokenises the card in the browser,
+  `verifyBuyer` supplies 3DS evidence, and the payment function authorises then
+  completes the exact server-priced amount. Only a fresh, HMAC-verified Square
+  webhook can transition the reservation to `confirmed`.
+- Immediately before contacting Square, the payment function atomically extends
+  the inventory hold to a 30-minute payment lease. A late completed payment for
+  an expired booking can reclaim inventory only under the wave advisory lock
+  and only if the exact slot and wave capacity remain available. Conflicts are
+  rejected and written to `app_private.audit_logs` instead of double-booking.
+- `reservations.html` is the only page that loads the Square SDK. It is served
+  with a strict Content Security Policy from `_headers` that allows exactly the
+  Square, Supabase, and Google Fonts origins it needs and forbids framing.
+- Browser-facing functions only answer requests from `SITE_URL` (plus any
+  `ALLOWED_ORIGINS`). The `Origin` check stops other websites from using the
+  endpoints from a browser; it is not a defence against scripted abuse, which is
+  why the payment function also rate-limits per hashed IP (10 attempts / 15 min)
+  and per hashed email (6 attempts / hour) before any hold is created.
+- The hold function rejects client monetary attributes, populated honeypots,
+  submissions completed in under two seconds, invalid Turnstile responses, and
+  malformed fields before calling the database. Pricing always comes from
+  `app_private.pricing_tiers`.
+- Presale holds require an HS256 invite JWT containing `jti` and `exp`. The
+  matching `app_private.private_pass_invites` row is locked and consumed in the
+  same transaction as the hold, preventing replay. The $250 presale tier closes
+  automatically at June 1, 2027 midnight EDT; the $300 private tier remains.
+- Standard car or unspecified-vehicle parties allow five guests. Standard SUV
+  and minivan parties allow eight guests. Private parties allow eight guests,
+  with no more than five adults.
+- Each wave accepts at most four standard reservations on distinct staggered
+  arrival slots. A private reservation has exclusive use of its entire wave.
+- Berry sales are weighed and billed at the farm stand and are not reservation
+  pricing tiers.
+- Charges appear on card statements as `SQ *THE BARRENS`.
+- Square webhook signatures are verified against the raw request body and exact
+  notification URL before any event is processed. Events outside the five-minute
+  replay window are rejected and event IDs are deduplicated. Completed payments
+  must exactly match the reservation amount, USD currency, configured location,
+  and   a non-HIGH risk level. Full refunds cancel reservations and release
+  inventory; partial refunds preserve the reservation status.
+- `verify_jwt` is disabled on all three functions because guests are anonymous
+  and Square calls the webhook directly. Keep the service role key and Square
+  secrets exclusively in Supabase secrets.
+
+## Verifying a deployment
+
+```powershell
+# Availability (no customer data). Expect HTTP 200 and a JSON body with "slots".
+curl.exe -s -i https://PROJECT_REF.supabase.co/functions/v1/reservations -H "Origin: https://thebarrensmaine.com"
+
+# A foreign browser origin must be refused with HTTP 403.
+curl.exe -s -o NUL -w "%{http_code}`n" https://PROJECT_REF.supabase.co/functions/v1/reservations -H "Origin: https://evil.example"
+
+# Payment endpoint must refuse requests without an allowed Origin (403) and
+# malformed bodies from an allowed Origin (400).
+curl.exe -s -o NUL -w "%{http_code}`n" -X POST https://PROJECT_REF.supabase.co/functions/v1/process-square-payment -H "Content-Type: application/json" -d "{}"
+curl.exe -s -o NUL -w "%{http_code}`n" -X POST https://PROJECT_REF.supabase.co/functions/v1/process-square-payment -H "Origin: https://thebarrensmaine.com" -H "Content-Type: application/json" -d "{}"
+
+# Security headers on the payment page.
+curl.exe -s -I https://thebarrensmaine.com/reservations.html | findstr /i "content-security-policy strict-transport x-frame"
+```
+
+Then complete one sandbox payment with Square test card `4111 1111 1111 1111`
+and confirm the reservation row shows `status = confirmed` and
+`payment_status = paid`, and that a `payment.updated` row appears in
+`app_private.processed_webhooks`.
+
+## Troubleshooting
+
+- **`No such host is known` / DNS failure for `PROJECT_REF.supabase.co`** -
+  the project is paused (free-tier projects pause after a week of inactivity) or
+  was deleted. Restore it from the Supabase dashboard; the ref, data, and
+  secrets are kept. If you create a new project instead, rerun the SQL steps,
+  set the secrets, redeploy the functions, and update the ref in
+  `reservation-config.js`, `_headers`, and the Square webhook URL.
+- **Browser shows `Origin not allowed`** - `SITE_URL` is missing or does not
+  match the page origin exactly (scheme and host, no trailing path). Add preview
+  domains through `ALLOWED_ORIGINS`.
+- **`Payments are temporarily unavailable`** - the `consume_rate_limit`
+  function is missing; run `add_payment_rate_limits.sql`.
+- **Card form never appears** - check the browser console for CSP violations
+  and make sure `sdkUrl` matches the Square environment in use.
+
+Ambiguous Square responses extend the hold by no more than ten minutes while a
+signed webhook or daily reconciliation resolves the outcome. Monitor unresolved
+holds with:
+
+```sql
+SELECT id, starts_at, customer_email, created_at
+FROM app_private.reservations
+WHERE status = 'held'
+   AND payment_status = 'unpaid'
+ORDER BY created_at;
+```
+
+The availability function returns active private holds and confirmed reservations in `privateBookedWaves`. The booking calendar uses those wave timestamps to display the gold `PRIVATE PASS BOOKED` flag without exposing customer information.
+
+## Protected admin wave calendar
+
+The static `/admin` page signs staff in through Supabase Auth. The browser sends
+the user's access token to the `admin` Edge Function; the function validates it
+with Supabase Auth, then requires either:
+
+- `app_metadata.role = "admin"` (or an `admin` entry in
+  `app_metadata.roles`), or
+- the authenticated user UUID in the comma-separated `ADMIN_USER_IDS` secret.
+
+Never authorize from editable `user_metadata`, and never place the service-role
+key in `admin-config.js`.
+
+1. Create each staff account in Supabase Authentication.
+2. Configure the explicit allowlist and Resend:
+
+   ```powershell
+   supabase secrets set ADMIN_USER_IDS=AUTH_USER_UUID RESEND_API_KEY=re_... RESEND_FROM_EMAIL="The Barrens <reservations@thebarrensmaine.com>"
+   ```
+
+   The Resend sender domain must be verified before guest email can be delivered.
+3. Put the project's public anon key in `admin-config.js`. The anon key is a
+   public browser identifier; RLS and the protected Edge Function remain the
+   security boundaries.
+4. Deploy `admin`, publish the site, and open `/admin`.
+5. Before production, change `squarePaymentUrlTemplate` in `admin-config.js`
+   from the Sandbox dashboard hostname to:
+
+   ```text
+   https://app.squareup.com/dashboard/sales/transactions/{payment_id}/by-unit/LOCATION_ID
+   ```
+
+   Also set `squareEnvironment: 'production'`. The production admin page hides
+   Square links when its configuration still declares Sandbox.
+
+The protected day view includes customer and Square identifiers only after the
+admin check. The browser never receives the service-role key. Rescheduling locks
+both waves in deterministic order, preserves payment state, writes an audit
+record, and then sends a Resend confirmation. If email delivery fails, the move
+remains committed and the API/UI explicitly tells staff to contact the guest;
+the failure is also written to `app_private.audit_logs`.
+
+There is currently no SMS provider or phone field. Any future wrap-up reminder
+must be scheduled from the reservation's current arrival time:
+
+```sql
+starts_at + interval '2 hours' - interval '15 minutes'
+```
+
+Because rescheduling updates `reservations.starts_at`, this calculation follows
+the moved reservation rather than a shared wave end.
+
+## Production deployment gate
+
+Deploy the repository root so `_headers`, `_redirects`, `reservations.html`,
+`admin/`, both public configuration files, and `deployment-version.json` are in
+the Cloudflare Pages output together. After deployment, run:
+
+```powershell
+.\scripts\verify-production-deployment.ps1
+```
+
+The command fails unless `/reservations` and `/admin` serve the current pages,
+the deployment marker is present, Square is consistently configured for
+production, public config files contain no placeholders, and CSP, HSTS,
+anti-framing, referrer, permissions, MIME-sniffing, and no-store headers are
+active. Do not treat a Pages deployment as successful until this command passes.
+
+## Slot example
+
+The private row and all standard rows in one picking window must share the same `wave_starts_at` value. Times are stored with an explicit Maine offset.
+
+```sql
+INSERT INTO app_private.reservation_slots (starts_at, wave_starts_at, experience, is_open)
+VALUES
+    ('2027-08-02 06:00:00-04', '2027-08-02 06:00:00-04', 'private', true),
+    ('2027-08-02 06:00:00-04', '2027-08-02 06:00:00-04', 'standard', true),
+    ('2027-08-02 06:10:00-04', '2027-08-02 06:00:00-04', 'standard', true),
+    ('2027-08-02 06:20:00-04', '2027-08-02 06:00:00-04', 'standard', true),
+    ('2027-08-02 06:30:00-04', '2027-08-02 06:00:00-04', 'standard', true);
+```
