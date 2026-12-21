@@ -13,8 +13,21 @@
     <main class="editorial-page-shell contact-page-shell">
         <header class="editorial-page-intro"><p class="eyebrow text-dark">THE BARRENS / CONTACT</p><h1>Come find us.</h1><p>Questions, ideas, collaborations, or just a note from the road.</p></header>
         <p class="contact-note">Please bear with us as we get the site polished up. We're still under construction. In the meantime, feel free to DM us on <a href="https://www.instagram.com/thebarrensmaine" target="_blank" rel="noopener noreferrer">Instagram</a> or send an email directly to <a href="mailto:hello@thebarrensmaine.com">hello@thebarrensmaine.com</a>.</p>
-        <form id="contactForm" class="editorial-contact-form"><label for="contact-name">Your name</label><input id="contact-name" type="text" required><label for="contact-email">Your email</label><input id="contact-email" type="email" required><label for="contact-message">Your message</label><textarea id="contact-message" rows="7" required></textarea><button type="submit" class="btn-scroll btn-light">SEND MESSAGE</button></form>
+        <form id="contactForm" class="editorial-contact-form"><label for="contact-name">Your name</label><input id="contact-name" type="text" required><label for="contact-email">Your email</label><input id="contact-email" type="email" required><label for="contact-message">Your message</label><textarea id="contact-message" rows="7" required></textarea><button type="submit" class="btn-scroll btn-light">SEND MESSAGE</button><p id="contactFormError" class="contact-form-error" role="alert" hidden>Something went wrong sending your message. Please try again, or email us directly at <a href="mailto:hello@thebarrensmaine.com">hello@thebarrensmaine.com</a>.</p></form>
     </main>
+            <div id="contactSentPopup" class="popup-overlay" hidden>
+                <div class="popup-modal popup-modal-sent" role="dialog" aria-modal="true" aria-labelledby="contactSentTitle">
+                    <button type="button" class="popup-close" id="contactSentClose" aria-label="Close">&times;</button>
+                    <p class="eyebrow popup-eyebrow">THE BARRENS / CONTACT</p>
+                    <h3 id="contactSentTitle">Message received.</h3>
+                    <p>Thanks for reaching out, <span id="contactSentName">friend</span>. Your note is on its way to the farm and we'll get back to you soon.</p>
+                    <div class="popup-success-links">
+                        <a href="https://www.instagram.com/thebarrensmaine" target="_blank" rel="noopener noreferrer">INSTAGRAM</a>
+                        <a href="https://www.youtube.com/@thebarrensmaine" target="_blank" rel="noopener noreferrer">YOUTUBE</a>
+                    </div>
+                    <button type="button" class="btn-scroll btn-light popup-sent-btn" id="contactSentDone">BACK TO THE SITE</button>
+                </div>
+            </div>
     <div id="followBuildPopup" class="popup-overlay" hidden>
         <div class="popup-modal" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
             <button type="button" class="popup-close" id="popupClose" aria-label="Close">&times;</button>
