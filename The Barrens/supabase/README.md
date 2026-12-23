@@ -42,9 +42,11 @@
 9. Run `seed_reservation_slots.sql`. It idempotently creates 520 vehicle slots
    across 130 August 2027 Monday-Saturday waves, plus one mutually exclusive
    Private Pass option per wave. All inventory starts with `is_open = false`.
-10. Open only dates that are ready to sell by updating `is_open` for the approved
-   date range. Each two-hour wave has one `private` row at `wave_starts_at` and
-   four `standard` rows with distinct arrival times inside that wave.
+10. Run `open_2027_reservation_schedule.sql` to open all five daily waves for
+   every generated Monday-Saturday date in August 2027. The script refuses to
+   commit unless all 520 standard slots and 130 private options exist. Each
+   two-hour wave has one `private` row at `wave_starts_at` and four `standard`
+   rows with distinct arrival times inside that wave.
 11. Install the Supabase CLI, link the project, and set the server secrets:
 
    ```powershell

@@ -645,6 +645,58 @@ https://templatemo.com/tm-612-parallax-starter
     if (contactForm) {
         var contactScriptUrl = 'https://script.google.com/macros/s/AKfycbwVhNBALd6s23vJPhJRHOZBdpwHVKOOpbOh_vzUWMk-dSN1cfOtu29ynyyGnUQ8LuOH/exec';
         var contactSubmitBtn = contactForm.querySelector('button[type="submit"]');
+        var contactSubmitLabel = contactSubmitBtn ? contactSubmitBtn.textContent : '';
+        var contactFormError = document.getElementById('contactFormError');
+        var contactSentPopup = document.getElementById('contactSentPopup');
+        var contactSentName = document.getElementById('contactSentName');
+        var contactSentCloseButtons = [
+            document.getElementById('contactSentClose'),
+            document.getElementById('contactSentDone')
+        ];
+
+        var showContactSent = function (name) {
+            if (!contactSentPopup) {
+                return;
+            }
+            if (contactSentName) {
+                contactSentName.textContent = name ? name.split(' ')[0] : 'friend';
+            }
+            contactSentPopup.hidden = false;
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    contactSentPopup.classList.add('is-visible');
+                });
+            });
+        };
+
+        var hideContactSent = function () {
+            if (!contactSentPopup) {
+                return;
+            }
+            contactSentPopup.classList.remove('is-visible');
+            setTimeout(function () {
+                contactSentPopup.hidden = true;
+            }, 300);
+        };
+
+        contactSentCloseButtons.forEach(function (button) {
+            if (button) {
+                button.addEventListener('click', hideContactSent);
+            }
+        });
+
+        if (contactSentPopup) {
+            contactSentPopup.addEventListener('click', function (e) {
+                if (e.target === contactSentPopup) {
+                    hideContactSent();
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !contactSentPopup.hidden) {
+                    hideContactSent();
+                }
+            });
+        }
 
         contactForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -659,8 +711,12 @@ https://templatemo.com/tm-612-parallax-starter
                 message: messageField ? messageField.value.trim() : ''
             };
 
+            if (contactFormError) {
+                contactFormError.hidden = true;
+            }
             if (contactSubmitBtn) {
                 contactSubmitBtn.disabled = true;
+                contactSubmitBtn.textContent = 'SENDING...';
             }
 
             fetch(contactScriptUrl, {
@@ -670,15 +726,18 @@ https://templatemo.com/tm-612-parallax-starter
                 body: JSON.stringify(payload)
             })
                 .then(function () {
-                    alert('Thank you for your message! We will get back to you soon.');
                     contactForm.reset();
+                    showContactSent(payload.name);
                 })
                 .catch(function () {
-                    alert('Something went wrong sending your message. Please try again.');
+                    if (contactFormError) {
+                        contactFormError.hidden = false;
+                    }
                 })
                 .finally(function () {
                     if (contactSubmitBtn) {
                         contactSubmitBtn.disabled = false;
+                        contactSubmitBtn.textContent = contactSubmitLabel;
                     }
                 });
         });
@@ -730,6 +789,8 @@ https://templatemo.com/tm-612-parallax-starter
         var adultsOutput = document.getElementById('bookingAdults');
         var childrenOutput = document.getElementById('bookingChildren');
         var adultRate = document.getElementById('bookingAdultRate');
+        var reviewReservation = document.getElementById('bookingReviewReservation');
+        var reviewArrivalSummary = document.getElementById('bookingReviewArrivalSummary');
         var reviewExperience = document.getElementById('bookingReviewExperience');
         var reviewDate = document.getElementById('bookingReviewDate');
         var reviewTime = document.getElementById('bookingReviewTime');
@@ -912,6 +973,27 @@ https://templatemo.com/tm-612-parallax-starter
             return turnstileInitialization;
         }
 
+        function squareConfigurationIsSafe() {
+            var environment = squareConfig.environment;
+            var sandboxApplication = typeof squareConfig.applicationId === 'string'
+                && squareConfig.applicationId.indexOf('sandbox-') === 0;
+            var sandboxSdk = typeof squareConfig.sdkUrl === 'string'
+                && squareConfig.sdkUrl.indexOf('https://sandbox.web.squarecdn.com/') === 0;
+            var productionHostname = window.location.hostname === 'thebarrensmaine.com'
+                || window.location.hostname === 'www.thebarrensmaine.com';
+
+            if (environment !== 'sandbox' && environment !== 'production') {
+                return false;
+            }
+            if (environment === 'sandbox' && (!sandboxApplication || !sandboxSdk)) {
+                return false;
+            }
+            if (environment === 'production' && (sandboxApplication || sandboxSdk)) {
+                return false;
+            }
+            return !(productionHostname && environment !== 'production');
+        }
+
         function initializeSquarePayment() {
             if (!bookingState.slotId) {
                 return Promise.resolve(null);
@@ -959,26 +1041,6 @@ https://templatemo.com/tm-612-parallax-starter
                     paymentMessage.setAttribute('role', 'alert');
                 }
 
-                function squareConfigurationIsSafe() {
-                    var environment = squareConfig.environment;
-                    var sandboxApplication = typeof squareConfig.applicationId === 'string'
-                        && squareConfig.applicationId.indexOf('sandbox-') === 0;
-                    var sandboxSdk = typeof squareConfig.sdkUrl === 'string'
-                        && squareConfig.sdkUrl.indexOf('https://sandbox.web.squarecdn.com/') === 0;
-                    var productionHostname = window.location.hostname === 'thebarrensmaine.com'
-                        || window.location.hostname === 'www.thebarrensmaine.com';
-
-                    if (environment !== 'sandbox' && environment !== 'production') {
-                        return false;
-                    }
-                    if (environment === 'sandbox' && (!sandboxApplication || !sandboxSdk)) {
-                        return false;
-                    }
-                    if (environment === 'production' && (sandboxApplication || sandboxSdk)) {
-                        return false;
-                    }
-                    return !(productionHostname && environment !== 'production');
-                }
                 paymentContainer.classList.add('is-ready');
                 paymentRetry.hidden = true;
                 updateBookingReview();
@@ -1002,11 +1064,10 @@ https://templatemo.com/tm-612-parallax-starter
         }
 
         function getGuestLimit() {
-            var experienceLimit = 8;
-            var vehicleLimit = bookingState.vehicleType === 'car' ? 5 : 8;
-            return bookingState.vehicleType
-                ? Math.min(experienceLimit, vehicleLimit)
-                : experienceLimit;
+            if (bookingState.type === 'private') {
+                return 8;
+            }
+            return bookingState.vehicleType === 'car' ? 5 : 8;
         }
 
         function getTierType() {
@@ -1109,6 +1170,10 @@ https://templatemo.com/tm-612-parallax-starter
             var totalGuests = bookingState.adults + bookingState.children;
             var guestLimit = getGuestLimit();
             var isOverLimit = totalGuests > guestLimit;
+            var reservationNameParts = customerName.value.trim().split(/\s+/).filter(Boolean);
+            var reservationLastName = reservationNameParts.length
+                ? reservationNameParts[reservationNameParts.length - 1]
+                : '';
 
             if (experienceLegend) {
                 experienceLegend.textContent = bookingState.type === 'private'
@@ -1122,7 +1187,9 @@ https://templatemo.com/tm-612-parallax-starter
             }
 
             vehicleButtons.forEach(function (button) {
-                var vehicleLimit = Number(button.getAttribute('data-standard-limit'));
+                var vehicleLimit = bookingState.type === 'private'
+                    ? 8
+                    : Number(button.getAttribute('data-standard-limit'));
                 button.querySelector('span').textContent = 'Up to ' + vehicleLimit + ' guests';
             });
 
@@ -1147,6 +1214,12 @@ https://templatemo.com/tm-612-parallax-starter
             adultsOutput.textContent = bookingState.adults;
             childrenOutput.textContent = bookingState.children;
             adultRate.textContent = bookingState.type === 'private' ? '/ included' : '/ $15 each';
+            reviewReservation.textContent = reservationLastName
+                ? reservationLastName + ' Party'
+                : 'Your reservation';
+            reviewArrivalSummary.textContent = bookingState.time
+                ? 'Arrival ' + bookingState.time
+                : 'Choose an arrival time';
             reviewExperience.textContent = bookingState.type === 'private'
                 ? (getTierType() === 'private_presale'
                     ? 'Private Pass Presale'
@@ -1161,7 +1234,7 @@ https://templatemo.com/tm-612-parallax-starter
                 ? (getTierType() === 'private_presale' ? '$250' : '$300')
                 : '$' + (bookingState.adults * 15);
             if (privateExperiencePrice) {
-                privateExperiencePrice.textContent = inviteToken
+                privateExperiencePrice.textContent = getTierType() === 'private_presale'
                     ? '$250 / PARTY PRESALE'
                     : '$300 / PARTY';
             }
@@ -1192,7 +1265,7 @@ https://templatemo.com/tm-612-parallax-starter
 
             timeFieldset.disabled = false;
             timePrompt.textContent = bookingState.type === 'private'
-                ? 'THE PRIVATE BARRENS PASS RESERVES THE ENTIRE TWO HOUR WINDOW FOR ONE PARTY UP TO FIVE GUESTS'
+                ? 'THE PRIVATE BARRENS PASS RESERVES THE ENTIRE TWO HOUR WINDOW FOR UP TO EIGHT GUESTS AND FIVE ADULTS'
                 : 'Four arrival times are offered within each two hour field access window, one car per time slot.';
 
             slots.forEach(function (slot) {
@@ -1217,10 +1290,16 @@ https://templatemo.com/tm-612-parallax-starter
                 var waveTime = document.createElement('strong');
                 var waveNote = document.createElement('span');
                 var waveOptions = document.createElement('div');
+                var sunsetSafety = null;
                 wave.className = 'booking-time-wave';
                 wave.classList.toggle('is-private-booked', isPrivateBooked);
                 wave.setAttribute('role', 'group');
-                wave.setAttribute('aria-label', waveLabel + ' two hour window' + (isPrivateBooked ? ', Private Barrens Pass booked' : ''));
+                wave.setAttribute(
+                    'aria-label',
+                    waveLabel === '6 PM'
+                        ? '6 PM sunset window, guests must exit the fields by dusk, picking after dark is not permitted'
+                        : waveLabel + ' two hour window' + (isPrivateBooked ? ', Private Barrens Pass booked' : '')
+                );
                 if (isPrivateBooked) {
                     wave.setAttribute('aria-disabled', 'true');
                 }
@@ -1270,6 +1349,12 @@ https://templatemo.com/tm-612-parallax-starter
                     });
                 }
                 wave.appendChild(waveOptions);
+                if (waveLabel === '6 PM' && !isPrivateBooked) {
+                    sunsetSafety = document.createElement('p');
+                    sunsetSafety.className = 'booking-sunset-safety';
+                    sunsetSafety.textContent = 'Guests must exit the fields by dusk. Picking after dark is not permitted.';
+                    wave.appendChild(sunsetSafety);
+                }
                 timeGrid.appendChild(wave);
             });
         }
