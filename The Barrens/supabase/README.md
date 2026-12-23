@@ -42,17 +42,15 @@
 9. Run `seed_reservation_slots.sql`. It idempotently creates 520 vehicle slots
    across 130 August 2027 Monday-Saturday waves, plus one mutually exclusive
    Private Pass option per wave. All inventory starts with `is_open = false`.
-10. Run `open_2027_reservation_schedule.sql` to open all five daily waves for
-   every generated Monday-Saturday date in August 2027. The script refuses to
-   commit unless all 520 standard slots and 130 private options exist. Each
-   two-hour wave has one `private` row at `wave_starts_at` and four `standard`
-   rows with distinct arrival times inside that wave.
+10. Open only dates that are ready to sell by updating `is_open` for the approved
+   date range. Each two-hour wave has one `private` row at `wave_starts_at` and
+   four `standard` rows with distinct arrival times inside that wave.
 11. Install the Supabase CLI, link the project, and set the server secrets:
 
    ```powershell
    supabase login
    supabase link --project-ref PROJECT_REF
-   supabase secrets set SQUARE_ACCESS_TOKEN=... SQUARE_LOCATION_ID=... SQUARE_ENVIRONMENT=production SITE_URL=https://thebarrensmaine.com TURNSTILE_SECRET_KEY=... PRIVATE_PASS_INVITE_JWT_SECRET=... RECONCILIATION_SECRET=...
+   supabase secrets set SQUARE_ACCESS_TOKEN=... SQUARE_LOCATION_ID=... SQUARE_ENVIRONMENT=production SITE_URL=https://thebarrensmaine.com TURNSTILE_SECRET_KEY=... PRIVATE_PASS_INVITE_JWT_SECRET=... RECONCILIATION_SECRET=... RESEND_API_KEY=re_... RESEND_FROM_EMAIL="The Barrens <website@thebarrensmaine.com>" CONTACT_TO_EMAIL=hello@thebarrensmaine.com
    ```
 
    Optional secrets:
@@ -73,7 +71,12 @@
    supabase functions deploy square-webhook
    supabase functions deploy reconcile-square-payments
    supabase functions deploy admin
+   supabase functions deploy contact
    ```
+
+   The contact function verifies Turnstile, applies IP/email rate limits, and
+   reports success only after Resend returns a message ID. The sender domain
+   must be verified in Resend.
 
 13. In Square Developer Dashboard, create a webhook subscription with this exact
     notification URL:

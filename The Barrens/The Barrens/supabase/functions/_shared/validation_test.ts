@@ -3,6 +3,7 @@ import {
   assertEquals,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
+  validateContactPayload,
   validatePaymentPayload,
   validateReservationHoldPayload,
 } from "./validation.ts";
@@ -120,6 +121,60 @@ Deno.test("payment payload requires 3DS verification and rejects amounts", () =>
       source_id: "cnon:card-token",
       verification_token: "buyer-verification-token",
       amount: 1,
+    }).ok,
+    false,
+  );
+});
+
+Deno.test("accepts a valid contact payload", () => {
+  const result = validateContactPayload({
+    name: "Test Guest",
+    email: "GUEST@example.com",
+    message: "I would like to learn more about the farm.",
+    turnstile_token: "verified-token",
+    website_url: "",
+    submission_id: validHold.slot_id,
+  });
+  assert(result.ok);
+  if (result.ok) {
+    assertEquals(result.value.email, "guest@example.com");
+  }
+});
+
+Deno.test("contact payload rejects bots and missing verification", () => {
+  assertEquals(
+    validateContactPayload({
+      name: "Test Guest",
+      email: "guest@example.com",
+      message: "Hello",
+      turnstile_token: "verified-token",
+      website_url: "bot",
+      submission_id: validHold.slot_id,
+    }).ok,
+    false,
+  );
+  assertEquals(
+    validateContactPayload({
+      name: "Test Guest",
+      email: "guest@example.com",
+      message: "Hello",
+      turnstile_token: "",
+      website_url: "",
+      submission_id: validHold.slot_id,
+    }).ok,
+    false,
+  );
+});
+
+Deno.test("contact payload bounds message length", () => {
+  assertEquals(
+    validateContactPayload({
+      name: "Test Guest",
+      email: "guest@example.com",
+      message: "x".repeat(5_001),
+      turnstile_token: "verified-token",
+      website_url: "",
+      submission_id: validHold.slot_id,
     }).ok,
     false,
   );

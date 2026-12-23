@@ -1167,6 +1167,36 @@ img {
     text-align: center;
 }
 
+.popup-modal-sent .popup-success-links {
+    margin-top: 6px;
+}
+
+.popup-sent-btn {
+    display: inline-block;
+    margin-top: 26px;
+    text-align: center;
+}
+
+.contact-form-error {
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border-left: 2px solid rgba(120, 32, 24, 0.7);
+    background: rgba(120, 32, 24, 0.06);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+}
+
+.contact-form-error[hidden] {
+    display: none;
+}
+
+.contact-form-error a {
+    color: #000;
+    text-decoration: underline;
+}
+
 @media (max-width: 700px) {
     .popup-modal {
         width: calc(100% - 32px);

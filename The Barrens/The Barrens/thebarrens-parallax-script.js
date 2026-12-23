@@ -643,8 +643,61 @@ https://templatemo.com/tm-612-parallax-starter
     // --- Contact Form ---
     var contactForm = document.getElementById('contactForm');
     if (contactForm) {
-        var contactScriptUrl = 'https://script.google.com/macros/s/AKfycbwVhNBALd6s23vJPhJRHOZBdpwHVKOOpbOh_vzUWMk-dSN1cfOtu29ynyyGnUQ8LuOH/exec';
+        var contactApi = contactForm.getAttribute('data-contact-api') || '';
+        var contactSubmissionId = '';
         var contactSubmitBtn = contactForm.querySelector('button[type="submit"]');
+        var contactSubmitLabel = contactSubmitBtn ? contactSubmitBtn.textContent : '';
+        var contactFormError = document.getElementById('contactFormError');
+        var contactSentPopup = document.getElementById('contactSentPopup');
+        var contactSentName = document.getElementById('contactSentName');
+        var contactSentCloseButtons = [
+            document.getElementById('contactSentClose'),
+            document.getElementById('contactSentDone')
+        ];
+
+        var showContactSent = function (name) {
+            if (!contactSentPopup) {
+                return;
+            }
+            if (contactSentName) {
+                contactSentName.textContent = name ? name.split(' ')[0] : 'friend';
+            }
+            contactSentPopup.hidden = false;
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    contactSentPopup.classList.add('is-visible');
+                });
+            });
+        };
+
+        var hideContactSent = function () {
+            if (!contactSentPopup) {
+                return;
+            }
+            contactSentPopup.classList.remove('is-visible');
+            setTimeout(function () {
+                contactSentPopup.hidden = true;
+            }, 300);
+        };
+
+        contactSentCloseButtons.forEach(function (button) {
+            if (button) {
+                button.addEventListener('click', hideContactSent);
+            }
+        });
+
+        if (contactSentPopup) {
+            contactSentPopup.addEventListener('click', function (e) {
+                if (e.target === contactSentPopup) {
+                    hideContactSent();
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !contactSentPopup.hidden) {
+                    hideContactSent();
+                }
+            });
+        }
 
         contactForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -652,33 +705,75 @@ https://templatemo.com/tm-612-parallax-starter
             var nameField = document.getElementById('contact-name');
             var emailField = document.getElementById('contact-email');
             var messageField = document.getElementById('contact-message');
+            var websiteField = document.getElementById('contact-website');
+            var turnstileField = contactForm.querySelector(
+                'input[name="cf-turnstile-response"]'
+            );
 
             var payload = {
                 name: nameField ? nameField.value.trim() : '',
                 email: emailField ? emailField.value.trim() : '',
-                message: messageField ? messageField.value.trim() : ''
+                message: messageField ? messageField.value.trim() : '',
+                turnstile_token: turnstileField ? turnstileField.value : '',
+                website_url: websiteField ? websiteField.value : '',
+                submission_id: contactSubmissionId
             };
 
+            if (contactFormError) {
+                contactFormError.hidden = true;
+            }
+            if (!contactApi || !payload.turnstile_token || !window.crypto.randomUUID) {
+                if (contactFormError) {
+                    contactFormError.hidden = false;
+                }
+                return;
+            }
+            if (!contactSubmissionId) {
+                contactSubmissionId = window.crypto.randomUUID();
+                payload.submission_id = contactSubmissionId;
+            }
             if (contactSubmitBtn) {
                 contactSubmitBtn.disabled = true;
+                contactSubmitBtn.textContent = 'SENDING...';
             }
 
-            fetch(contactScriptUrl, {
+            fetch(contactApi, {
                 method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json'
+                },
                 body: JSON.stringify(payload)
             })
+                .then(function (response) {
+                    return response.json().catch(function () {
+                        return {};
+                    }).then(function (result) {
+                        if (!response.ok || result.success !== true) {
+                            throw new Error('Contact delivery failed.');
+                        }
+                    });
+                })
                 .then(function () {
-                    alert('Thank you for your message! We will get back to you soon.');
                     contactForm.reset();
+                    contactSubmissionId = '';
+                    if (window.turnstile) {
+                        window.turnstile.reset();
+                    }
+                    showContactSent(payload.name);
                 })
                 .catch(function () {
-                    alert('Something went wrong sending your message. Please try again.');
+                    if (contactFormError) {
+                        contactFormError.hidden = false;
+                    }
+                    if (window.turnstile) {
+                        window.turnstile.reset();
+                    }
                 })
                 .finally(function () {
                     if (contactSubmitBtn) {
                         contactSubmitBtn.disabled = false;
+                        contactSubmitBtn.textContent = contactSubmitLabel;
                     }
                 });
         });
