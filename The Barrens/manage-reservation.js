@@ -32,7 +32,7 @@
     function render(data) {
         reservation = data;
         document.getElementById("manageExperience").textContent =
-            data.experience === "private" ? "Private Barrens Pass" : "Standard field access";
+            data.experience === "private" ? "Private Barrens Pass" : "Barrens Field Pass";
         document.getElementById("manageArrival").textContent = formatDate(data.starts_at);
         document.getElementById("manageParty").textContent =
             data.adult_count + " adult" + (data.adult_count === 1 ? "" : "s") +

@@ -1355,7 +1355,7 @@ https://templatemo.com/tm-612-parallax-starter
             } else if (bookingState.vehicleType === 'car') {
                 guestLimitNote.textContent = 'Car reservations allow up to five guests.';
             } else {
-                guestLimitNote.textContent = 'Standard field access allows up to eight guests.';
+                guestLimitNote.textContent = 'The Barrens Field Pass allows up to eight guests.';
             }
             if (isOverLimit) {
                 guestLimitNote.textContent += ' Remove ' + pluralize(totalGuests - guestLimit, 'guest', 'guests') + ' to continue.';
@@ -1375,7 +1375,7 @@ https://templatemo.com/tm-612-parallax-starter
                 ? (getTierType() === 'private_presale'
                     ? 'Private Pass Presale'
                     : 'Private Barrens Pass')
-                : 'Standard field access';
+                : 'Barrens Field Pass';
             reviewDate.textContent = bookingState.day
                 ? formatBookingDate(bookingState.day + 'T12:00:00-04:00')
                 : 'Choose a date';
