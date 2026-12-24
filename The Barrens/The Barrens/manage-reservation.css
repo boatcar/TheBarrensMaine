@@ -4,7 +4,7 @@
     --cream: #f3efe8;
     --gold: #e3a044;
     --brick: #8b3028;
-    --success: #2f7d32;
+    --success: #228b49;
     --border: #d9d0bf;
 }
 
@@ -57,7 +57,7 @@ h2 { margin-top: 0; }
 }
 
 .message.is-error { border-left-color: var(--brick); color: var(--brick); }
-.message.is-success { border-left-color: var(--success); color: #245f27; }
+.message.is-success { border-left-color: var(--success); color: #1b703d; }
 
 dl { margin: 24px 0; }
 dl div {

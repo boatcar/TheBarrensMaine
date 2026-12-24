@@ -16,7 +16,7 @@ https://templatemo.com/tm-612-parallax-starter
     --barrens-field-tan: #e5dcc7;
     --barrens-gold: #e3a044;
     --barrens-brick: #8b3028;
-    --barrens-success-green: #2f7d32;
+    --barrens-success-green: #228b49;
     --barrens-canvas-white: #ffffff;
     --barrens-deep-pine: #151f00;
     --paper: #efe8dc;
@@ -11386,9 +11386,9 @@ body.blog-journal-page {
 
 .booking-checkout-submit.is-ready:hover,
 .booking-checkout-submit.is-ready:focus-visible {
-    background: #256628;
-    border-color: #256628;
-    outline: 3px solid rgba(47, 125, 50, 0.3);
+    background: #1b703d;
+    border-color: #1b703d;
+    outline: 3px solid rgba(34, 139, 73, 0.3);
     outline-offset: 2px;
 }
 
@@ -11425,9 +11425,9 @@ body.blog-journal-page {
 
 .reservations-page-body .booking-checkout-layout #bookingPreviewMessage.is-processing,
 .reservations-page-body .booking-checkout-layout #bookingPreviewMessage.is-success {
-    background: rgba(47, 125, 50, 0.1);
+    background: rgba(34, 139, 73, 0.1);
     border-left-color: var(--barrens-success-green);
-    color: #245f27;
+    color: #1b703d;
 }
 
 .reservations-page-body .booking-checkout-layout .booking-review {
