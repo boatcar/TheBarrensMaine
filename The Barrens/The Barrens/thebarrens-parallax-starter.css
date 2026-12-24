@@ -6836,7 +6836,7 @@ h1,
 
 .home-visit-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
 }
 
@@ -6852,13 +6852,27 @@ h1,
 
 .home-visit-grid .home-field-pass-card {
     position: relative;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-areas:
+        "number number"
+        "lockup benefits"
+        "note benefits"
+        "link link";
+    grid-template-columns: minmax(230px, 0.7fr) minmax(0, 1.3fr);
+    column-gap: 56px;
     border: 1px solid var(--barrens-evergreen);
     border-top: 6px solid var(--barrens-brick);
     background: var(--barrens-paper-white);
     box-shadow: 8px 8px 0 var(--barrens-field-tan);
 }
 
+.home-field-pass-card .home-item-number {
+    grid-area: number;
+}
+
 .home-field-pass-lockup {
+    grid-area: lockup;
     margin: -10px 0 22px;
     padding-bottom: 20px;
     border-bottom: 1px solid rgba(29, 38, 31, 0.28);
@@ -6901,6 +6915,7 @@ h1,
 }
 
 .home-field-pass-benefits {
+    grid-area: benefits;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -6926,9 +6941,15 @@ h1,
 }
 
 .home-visit-grid .home-field-pass-note {
+    grid-area: note;
     margin-top: 18px;
     font-size: 14px;
     line-height: 1.45;
+}
+
+.home-field-pass-card > a {
+    grid-area: link;
+    margin-top: 18px;
 }
 
 .home-field-pass-note strong {
@@ -7096,6 +7117,17 @@ h1,
     }
 
     .home-visit-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .home-visit-grid .home-field-pass-card {
+        grid-column: auto;
+        grid-template-areas:
+            "number"
+            "lockup"
+            "benefits"
+            "note"
+            "link";
         grid-template-columns: 1fr;
     }
 
