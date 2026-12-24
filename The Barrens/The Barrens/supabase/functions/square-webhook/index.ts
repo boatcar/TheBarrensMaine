@@ -333,11 +333,11 @@ async function sendRefundConfirmation(completion: {
       to: [completion.customer_email],
       subject: "Your refund from The Barrens is complete",
       text:
-        `Hello ${completion.customer_name},\n\nSquare confirmed your full refund of ${amount} for the reservation that was scheduled for ${arrival}. The reservation is cancelled and the field time has been released.\n\nThe Barrens`,
+        `Hello ${completion.customer_name},\n\nSquare confirmed your full refund of ${amount} for the reservation that was scheduled for ${arrival}. The reservation is cancelled and the field time has been released.\n\nSorry to see you cancel. We hope to see ya next time!\n\nThe Barrens`,
       html:
         `<p>Hello ${
           completion.customer_name.replace(/[&<>"']/g, "")
-        },</p><p>Square confirmed your full refund of <strong>${amount}</strong> for the reservation that was scheduled for <strong>${arrival}</strong>.</p><p>The reservation is cancelled and the field time has been released.</p><p>The Barrens</p>`,
+        },</p><p>Square confirmed your full refund of <strong>${amount}</strong> for the reservation that was scheduled for <strong>${arrival}</strong>.</p><p>The reservation is cancelled and the field time has been released.</p><p>Sorry to see you cancel. We hope to see ya next time!</p><p>The Barrens</p>`,
     }),
   });
   const payload = await emailResponse.json().catch(() => null);
