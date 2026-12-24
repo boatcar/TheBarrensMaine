@@ -9817,15 +9817,29 @@ body.blog-journal-page {
     min-height: 44px;
     padding: 12px 20px;
     background: var(--barrens-evergreen);
-    border: 1px solid var(--barrens-evergreen);
+    border: 2px solid var(--barrens-deep-pine);
+    box-shadow: 0 4px 0 var(--barrens-deep-pine);
     color: var(--barrens-canvas-white);
+    cursor: pointer;
+    transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .booking-payment-retry:hover,
 .booking-payment-retry:focus-visible {
     background: var(--barrens-deep-pine);
-    border-color: var(--barrens-deep-pine);
+    box-shadow: 0 6px 0 #102d26;
     color: var(--barrens-canvas-white);
+    transform: translateY(-2px);
+}
+
+.booking-payment-retry:focus-visible {
+    outline: 3px solid var(--barrens-canvas-white);
+    outline-offset: 3px;
+}
+
+.booking-payment-retry:active {
+    box-shadow: 0 2px 0 var(--barrens-deep-pine);
+    transform: translateY(2px);
 }
 
 .booking-payment-message.is-error {
