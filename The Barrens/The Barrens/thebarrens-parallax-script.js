@@ -1002,6 +1002,7 @@ https://templatemo.com/tm-612-parallax-starter
             ).then(function () {
                 turnstileWidgetId = window.turnstile.render(turnstileContainer, {
                     sitekey: turnstileConfig.siteKey,
+                    action: 'reservation_hold',
                     callback: function (token) {
                         turnstileToken = token;
                         updateBookingReview();

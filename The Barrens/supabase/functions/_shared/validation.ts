@@ -318,9 +318,31 @@ export async function hashBucketKey(
   return `${prefix}:${hex}`;
 }
 
+function canonicalIp(value: string) {
+  const candidate = value.trim();
+  if (!candidate || candidate.length > 45) return null;
+
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(candidate)) {
+    const octets = candidate.split(".").map(Number);
+    if (octets.every((octet) => octet >= 0 && octet <= 255)) {
+      return octets.join(".");
+    }
+    return null;
+  }
+
+  if (!candidate.includes(":") || !/^[0-9a-f:.]+$/i.test(candidate)) {
+    return null;
+  }
+  try {
+    const hostname = new URL(`http://[${candidate}]/`).hostname;
+    return hostname.slice(1, -1).toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export function clientIpFrom(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for") ?? "";
-  const first = forwarded.split(",")[0]?.trim();
-  if (first) return first;
-  return request.headers.get("cf-connecting-ip")?.trim() || null;
+  const trustedValue = forwarded.split(",").at(-1) ?? "";
+  return canonicalIp(trustedValue);
 }

@@ -20,6 +20,8 @@ const EMAIL_LIMIT = { maxHits: 6, window: "1 hour" };
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const turnstileSecret = (Deno.env.get("TURNSTILE_SECRET_KEY") ?? "").trim();
+const squareEnvironment = (Deno.env.get("SQUARE_ENVIRONMENT") ?? "").trim();
+const siteUrl = (Deno.env.get("SITE_URL") ?? "").trim();
 const inviteSecret = (Deno.env.get("PRIVATE_PASS_INVITE_JWT_SECRET") ?? "")
   .trim();
 const rateLimitSalt = (Deno.env.get("RATE_LIMIT_SALT") ?? "").trim() ||
@@ -27,6 +29,30 @@ const rateLimitSalt = (Deno.env.get("RATE_LIMIT_SALT") ?? "").trim() ||
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false },
 });
+const TURNSTILE_ACTION = "reservation_hold";
+
+function hostnameFrom(value: string) {
+  try {
+    const url = new URL(value.includes("://") ? value : `https://${value}`);
+    return url.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+const primaryTurnstileHostname = hostnameFrom(siteUrl);
+const sandboxTurnstileHostnames = (
+  Deno.env.get("TURNSTILE_ALLOWED_HOSTNAMES") ?? ""
+)
+  .split(",")
+  .map((value) => hostnameFrom(value.trim()))
+  .filter((hostname): hostname is string => Boolean(hostname));
+const allowedTurnstileHostnames = new Set<string>(
+  [
+    primaryTurnstileHostname,
+    ...(squareEnvironment === "sandbox" ? sandboxTurnstileHostnames : []),
+  ].filter((hostname): hostname is string => Boolean(hostname)),
+);
 
 type HeldReservation = {
   id: string;
@@ -77,13 +103,21 @@ async function verifyTurnstile(token: string, remoteIp: string | null) {
     response: token,
   });
   if (remoteIp) body.set("remoteip", remoteIp);
-  const response = await fetch(
-    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-    { method: "POST", body },
-  );
-  if (!response.ok) return false;
-  const result = await response.json();
-  return result.success === true;
+  try {
+    const response = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      { method: "POST", body },
+    );
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.success === true &&
+      result.action === TURNSTILE_ACTION &&
+      typeof result.hostname === "string" &&
+      allowedTurnstileHostnames.has(result.hostname.toLowerCase());
+  } catch (error) {
+    console.error("Turnstile verification failed", error);
+    return false;
+  }
 }
 
 Deno.serve(async (request) => {
@@ -97,7 +131,11 @@ Deno.serve(async (request) => {
   if (!isOriginConfigured() || !isAllowedOrigin(origin)) {
     return jsonResponse({ error: "Origin not allowed." }, 403, origin);
   }
-  if (!supabaseUrl || !serviceRoleKey || !turnstileSecret) {
+  if (
+    !supabaseUrl || !serviceRoleKey || !turnstileSecret ||
+    !["sandbox", "production"].includes(squareEnvironment) ||
+    allowedTurnstileHostnames.size === 0
+  ) {
     return jsonResponse(
       { error: "Reservations are not configured." },
       503,
@@ -195,6 +233,7 @@ Deno.serve(async (request) => {
       requested_customer_name: payload.guest_name,
       requested_customer_email: payload.guest_email,
       requested_contact_postal_code: payload.guest_postal_code,
+      requested_client_ip_hash: ipBucket,
       requested_adult_count: payload.adult_count,
       requested_child_count: payload.child_count,
       requested_vehicle_type: payload.vehicle_type,
@@ -208,6 +247,7 @@ Deno.serve(async (request) => {
     const conflict = message.includes("SLOT_UNAVAILABLE") ||
       message.includes("PRESALE_SOLD_OUT") ||
       message.includes("INVALID_OR_USED_INVITE") ||
+      message.includes("ACTIVE_HOLD_EXISTS") ||
       error?.code === "23505";
     console.error("Reservation hold failed", {
       code: error?.code,
@@ -219,6 +259,8 @@ Deno.serve(async (request) => {
           ? "This presale invitation has already been used or is invalid."
           : message.includes("PRESALE_SOLD_OUT")
           ? "The Private Pass presale is sold out."
+          : message.includes("ACTIVE_HOLD_EXISTS")
+          ? "You already have an active reservation hold. Please complete it or wait for it to expire."
           : conflict
           ? "That reservation is no longer available."
           : "We could not hold this reservation.",

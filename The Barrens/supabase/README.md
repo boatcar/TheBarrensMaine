@@ -46,7 +46,10 @@
    `verify_reservation_contact_postal_code.sql`. The verification must include
    `PASS: reservation contact postal code checks succeeded`. The migration
    preserves home ZIP values as text, including leading zeros, and keeps them
-   inside the private reservation schema.
+   inside the private reservation schema. Then run
+   `add_reservation_hold_abuse_limits.sql` followed by
+   `verify_reservation_hold_abuse_limits.sql`. The verification must include
+   `PASS: reservation hold abuse-limit checks succeeded`.
 10. Run `add_standard_booked_waves_availability.sql` so the Private Pass
     calendar can disable waves and dates occupied by standard reservations.
     Then run `add_reservation_cancellation_lifecycle.sql` followed by
@@ -73,6 +76,9 @@
      (`https://the-barrens.pages.dev`). `SITE_URL` is always allowed.
    - `RATE_LIMIT_SALT` - any long random string used to hash IPs and emails in
      the rate-limit table. Defaults to the service role key if unset.
+   - `TURNSTILE_ALLOWED_HOSTNAMES` - comma-separated preview or localhost
+     hostnames accepted only while `SQUARE_ENVIRONMENT=sandbox`. Production
+     accepts only the hostname from `SITE_URL`.
 
 14. Deploy the reservation functions (the `_shared` folder is bundled automatically):
 
@@ -174,7 +180,10 @@ selects a slot.
 - The hold function rejects client monetary attributes, populated honeypots,
   submissions completed in under two seconds, invalid Turnstile responses, and
   malformed fields before calling the database. Pricing always comes from
-  `app_private.pricing_tiers`.
+  `app_private.pricing_tiers`. Turnstile responses must match the
+  `reservation_hold` action and the environment-specific hostname allowlist.
+  The database permits only one active unpaid hold per normalized email or
+  keyed client-IP hash; raw client IPs are never stored.
 - Presale holds require an HS256 invite JWT containing `jti` and `exp`. The
   matching `app_private.private_pass_invites` row is locked and consumed in the
   same transaction as the hold, preventing replay. The $250 presale tier closes

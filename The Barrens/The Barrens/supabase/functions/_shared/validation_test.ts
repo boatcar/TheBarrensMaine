@@ -3,6 +3,7 @@ import {
   assertEquals,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
+  clientIpFrom,
   validateContactPayload,
   validatePaymentPayload,
   validateReservationHoldPayload,
@@ -198,4 +199,21 @@ Deno.test("contact payload bounds message length", () => {
     }).ok,
     false,
   );
+});
+
+Deno.test("uses the trusted end of a valid forwarded IP chain", () => {
+  const request = new Request("https://example.com", {
+    headers: {
+      "x-forwarded-for": "192.0.2.1, 2001:db8::1",
+      "cf-connecting-ip": "198.51.100.9",
+    },
+  });
+  assertEquals(clientIpFrom(request), "2001:db8::1");
+});
+
+Deno.test("rejects malformed forwarded IP addresses", () => {
+  const request = new Request("https://example.com", {
+    headers: { "x-forwarded-for": "203.0.113.8, attacker-controlled" },
+  });
+  assertEquals(clientIpFrom(request), null);
 });
