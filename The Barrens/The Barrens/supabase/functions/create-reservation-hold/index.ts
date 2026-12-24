@@ -194,6 +194,7 @@ Deno.serve(async (request) => {
       requested_tier_type: payload.tier_type,
       requested_customer_name: payload.guest_name,
       requested_customer_email: payload.guest_email,
+      requested_contact_postal_code: payload.guest_postal_code,
       requested_adult_count: payload.adult_count,
       requested_child_count: payload.child_count,
       requested_vehicle_type: payload.vehicle_type,

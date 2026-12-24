@@ -271,6 +271,7 @@ Deno.serve(async (request) => {
       {
         reservation_id: reservation.id,
         receipt_url: completeResult.payment.receipt_url ?? null,
+        arrival_address: "6 Blueberry Lane, Stockton Springs, Maine",
         status: "processing",
         message: "Payment received. Signed webhook confirmation is pending.",
       },

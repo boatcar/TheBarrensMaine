@@ -39,18 +39,31 @@
    `PASS: payment confirmation race checks succeeded`.
 8. Run `verify_payment_rate_limits.sql`. The result must include
    `PASS: payment rate limit checks succeeded`.
-9. Run `seed_reservation_slots.sql`. It idempotently creates 520 vehicle slots
+   Then run `add_reservation_confirmation_email.sql` followed by
+   `verify_reservation_confirmation_email.sql`. The verification must include
+   `PASS: reservation confirmation email checks succeeded`.
+9. Run `add_reservation_contact_postal_code.sql`, then
+   `verify_reservation_contact_postal_code.sql`. The verification must include
+   `PASS: reservation contact postal code checks succeeded`. The migration
+   preserves home ZIP values as text, including leading zeros, and keeps them
+   inside the private reservation schema.
+10. Run `add_standard_booked_waves_availability.sql` so the Private Pass
+    calendar can disable waves and dates occupied by standard reservations.
+    Then run `add_reservation_cancellation_lifecycle.sql` followed by
+    `verify_reservation_cancellation_lifecycle.sql`. The verification must
+    include `PASS: reservation cancellation lifecycle checks succeeded`.
+11. Run `seed_reservation_slots.sql`. It idempotently creates 520 vehicle slots
    across 130 August 2027 Monday-Saturday waves, plus one mutually exclusive
    Private Pass option per wave. All inventory starts with `is_open = false`.
-10. Open only dates that are ready to sell by updating `is_open` for the approved
+12. Open only dates that are ready to sell by updating `is_open` for the approved
    date range. Each two-hour wave has one `private` row at `wave_starts_at` and
    four `standard` rows with distinct arrival times inside that wave.
-11. Install the Supabase CLI, link the project, and set the server secrets:
+13. Install the Supabase CLI, link the project, and set the server secrets:
 
    ```powershell
    supabase login
    supabase link --project-ref PROJECT_REF
-   supabase secrets set SQUARE_ACCESS_TOKEN=... SQUARE_LOCATION_ID=... SQUARE_ENVIRONMENT=production SITE_URL=https://thebarrensmaine.com TURNSTILE_SECRET_KEY=... PRIVATE_PASS_INVITE_JWT_SECRET=... RECONCILIATION_SECRET=...
+   supabase secrets set SQUARE_ACCESS_TOKEN=... SQUARE_LOCATION_ID=... SQUARE_ENVIRONMENT=production SITE_URL=https://thebarrensmaine.com TURNSTILE_SECRET_KEY=... PRIVATE_PASS_INVITE_JWT_SECRET=... RECONCILIATION_SECRET=... RESEND_API_KEY=re_... RESEND_FROM_EMAIL="The Barrens <website@thebarrensmaine.com>" CONTACT_TO_EMAIL=hello@thebarrensmaine.com
    ```
 
    Optional secrets:
@@ -61,7 +74,7 @@
    - `RATE_LIMIT_SALT` - any long random string used to hash IPs and emails in
      the rate-limit table. Defaults to the service role key if unset.
 
-12. Deploy the reservation functions (the `_shared` folder is bundled automatically):
+14. Deploy the reservation functions (the `_shared` folder is bundled automatically):
 
    ```powershell
    supabase functions deploy reservations
@@ -71,9 +84,18 @@
    supabase functions deploy square-webhook
    supabase functions deploy reconcile-square-payments
    supabase functions deploy admin
+   supabase functions deploy contact
+   supabase functions deploy reservation-management
    ```
 
-13. In Square Developer Dashboard, create a webhook subscription with this exact
+   The contact function verifies Turnstile, applies IP/email rate limits, and
+   reports success only after Resend returns a message ID. The sender domain
+   must be verified in Resend. After a signed Square webhook confirms payment,
+   the webhook function claims and sends one idempotent reservation email. The
+   email includes the private arrival address; failed delivery releases the
+   claim so Square can retry without duplicating a successful email.
+
+15. In Square Developer Dashboard, create a webhook subscription with this exact
     notification URL:
 
    ```text
@@ -84,9 +106,9 @@
    `refund.updated`. Add the subscription's signature key and exact notification
    URL to Supabase Edge Function secrets as `SQUARE_WEBHOOK_SIGNATURE_KEY` and
    `SQUARE_WEBHOOK_NOTIFICATION_URL`. Never expose the signature key in browser code.
-14. Send a Square test notification. The webhook must return HTTP 200 and create
+16. Send a Square test notification. The webhook must return HTTP 200 and create
     a completed row in `app_private.processed_webhooks`.
-15. Set the explicit Square environment, public Application ID, Location ID,
+17. Set the explicit Square environment, public Application ID, Location ID,
     SDK URL, hold endpoint,
     status endpoint, payment endpoint, and Cloudflare Turnstile site key in
     `reservation-config.js`. These identifiers are safe to expose; never put a
@@ -100,23 +122,24 @@
        sdkUrl: 'https://web.squarecdn.com/v1/square.js',
        holdApi: 'https://PROJECT_REF.supabase.co/functions/v1/create-reservation-hold',
        statusApi: 'https://PROJECT_REF.supabase.co/functions/v1/reservation-status',
-       paymentApi: 'https://PROJECT_REF.supabase.co/functions/v1/process-square-payment'
+       paymentApi: 'https://PROJECT_REF.supabase.co/functions/v1/process-square-payment',
+       managementApi: 'https://PROJECT_REF.supabase.co/functions/v1/reservation-management'
    };
    ```
-16. Set `THE_BARRENS_RESERVATION_API` in `reservation-config.js` to:
+18. Set `THE_BARRENS_RESERVATION_API` in `reservation-config.js` to:
 
    ```text
    https://PROJECT_REF.supabase.co/functions/v1/reservations
    ```
 
-17. Create the Cloudflare Turnstile widget for `thebarrensmaine.com`, set its
+19. Create the Cloudflare Turnstile widget for `thebarrensmaine.com`, set its
     public site key in `reservation-config.js`, and keep its secret only in
     `TURNSTILE_SECRET_KEY`.
-18. Create Vault secrets named `reconciliation_function_url`,
+20. Create Vault secrets named `reconciliation_function_url`,
     `reconciliation_function_jwt`, and `reconciliation_secret`, then run
     `configure_reconciliation_cron.sql`. The cron invokes reconciliation daily
     at 05:00 UTC.
-19. Update the `connect-src` entry in the site root `_headers` file so the
+21. Update the `connect-src` entry in the site root `_headers` file so the
     Content Security Policy allows `https://PROJECT_REF.supabase.co`. Cloudflare
     Pages applies `_headers` and `_redirects` from the deployed site root.
 
@@ -170,8 +193,9 @@ selects a slot.
   must exactly match the reservation amount, USD currency, configured location,
   and   a non-HIGH risk level. Full refunds cancel reservations and release
   inventory; partial refunds preserve the reservation status.
-- `verify_jwt` is disabled on all three functions because guests are anonymous
-  and Square calls the webhook directly. Keep the service role key and Square
+- `verify_jwt` is disabled for anonymous guest endpoints and the Square webhook.
+  The reservation-management function performs its own high-entropy token or
+  authenticated staff authorization. Keep the service role key and Square
   secrets exclusively in Supabase secrets.
 
 ## Verifying a deployment
@@ -189,7 +213,7 @@ curl.exe -s -o NUL -w "%{http_code}`n" -X POST https://PROJECT_REF.supabase.co/f
 curl.exe -s -o NUL -w "%{http_code}`n" -X POST https://PROJECT_REF.supabase.co/functions/v1/process-square-payment -H "Origin: https://thebarrensmaine.com" -H "Content-Type: application/json" -d "{}"
 
 # Security headers on the payment page.
-curl.exe -s -I https://thebarrensmaine.com/reservations.html | findstr /i "content-security-policy strict-transport x-frame"
+curl.exe -s -I https://thebarrensmaine.com/reservations | findstr /i "content-security-policy strict-transport x-frame"
 ```
 
 Then complete one sandbox payment with Square test card `4111 1111 1111 1111`
@@ -229,7 +253,7 @@ The availability function returns active private holds and confirmed reservation
 
 ## Protected admin wave calendar
 
-The static `/admin` page signs staff in through Supabase Auth. The browser sends
+The static `/farm-office` page signs staff in through Supabase Auth. The browser sends
 the user's access token to the `admin` Edge Function; the function validates it
 with Supabase Auth, then requires either:
 
@@ -251,7 +275,7 @@ key in `admin-config.js`.
 3. Put the project's public anon key in `admin-config.js`. The anon key is a
    public browser identifier; RLS and the protected Edge Function remain the
    security boundaries.
-4. Deploy `admin`, publish the site, and open `/admin`.
+4. Deploy `admin`, publish the site, and open `/farm-office`.
 5. Before production, change `squarePaymentUrlTemplate` in `admin-config.js`
    from the Sandbox dashboard hostname to:
 
@@ -269,6 +293,13 @@ record, and then sends a Resend confirmation. If email delivery fails, the move
 remains committed and the API/UI explicitly tells staff to contact the guest;
 the failure is also written to `app_private.audit_logs`.
 
+The day view may show the optional home ZIP stored with the private reservation.
+The authenticated `travel-report.csv` export contains reservation date, home
+ZIP, experience, tier type, guest counts, and vehicle type. It excludes names,
+emails, reservation identifiers, and payment data. Report totals represent
+confirmed bookings, not verified attendance; attendance reporting requires a
+separate check-in field.
+
 There is currently no SMS provider or phone field. Any future wrap-up reminder
 must be scheduled from the reservation's current arrival time:
 
@@ -281,19 +312,33 @@ the moved reservation rather than a shared wave end.
 
 ## Production deployment gate
 
-Deploy the repository root so `_headers`, `_redirects`, `reservations.html`,
-`admin/`, both public configuration files, and `deployment-version.json` are in
-the Cloudflare Pages output together. After deployment, run:
+Configure Cloudflare Pages with:
+
+- Root directory: `The Barrens`
+- Build command: `bash ./scripts/build-pages.sh`
+- Build output directory: `dist`
+
+The build copies only public static assets. It excludes the Supabase source,
+deployment scripts, retired admin route, and duplicate nested site tree.
+
+Deploy the static site root so `_headers`, `_redirects`, `reservations.html`,
+`manage-reservation.html`, `farm-office/`, both public configuration files, and
+`deployment-version.json` are in the Cloudflare Pages output together. Keep
+`RESERVATION_MANAGEMENT_ENABLED` disabled until this deployment passes the
+verification command. Then enable it on `square-webhook` so new confirmation
+emails can include fragment-based management links without exposing tokens in
+request or referrer logs. After deployment, run:
 
 ```powershell
 .\scripts\verify-production-deployment.ps1
 ```
 
-The command fails unless `/reservations` and `/admin` serve the current pages,
-the deployment marker is present, Square is consistently configured for
-production, public config files contain no placeholders, and CSP, HSTS,
-anti-framing, referrer, permissions, MIME-sniffing, and no-store headers are
-active. Do not treat a Pages deployment as successful until this command passes.
+The command fails unless `/reservations` and `/farm-office` serve the current pages,
+the deployment marker and guest management page are present, Square is
+consistently configured for production, both management endpoints are present,
+public config files contain no placeholders, and CSP, HSTS, anti-framing,
+referrer, permissions, MIME-sniffing, and no-store headers are active. Do not
+treat a Pages deployment as successful until this command passes.
 
 ## Slot example
 

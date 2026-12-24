@@ -16,6 +16,7 @@ https://templatemo.com/tm-612-parallax-starter
     --barrens-field-tan: #e5dcc7;
     --barrens-gold: #e3a044;
     --barrens-brick: #8b3028;
+    --barrens-success-green: #2f7d32;
     --barrens-canvas-white: #ffffff;
     --barrens-deep-pine: #151f00;
     --paper: #efe8dc;
@@ -9406,8 +9407,8 @@ body.blog-journal-page {
     cursor: pointer;
 }
 
-.booking-time-option:hover,
-.booking-time-option:focus-visible {
+.booking-time-option:not(:disabled):hover,
+.booking-time-option:not(:disabled):focus-visible {
     background: rgba(243, 239, 232, 0.12);
     border-color: #f3efe8;
     outline: 2px solid #f3efe8;
@@ -9422,8 +9423,20 @@ body.blog-journal-page {
 
 .booking-time-option:disabled {
     color: rgba(243, 239, 232, 0.34);
-    text-decoration: line-through;
     cursor: default;
+}
+
+.booking-time-option.is-booked:disabled {
+    background-color: rgba(143, 148, 145, 0.16);
+    background-image: repeating-linear-gradient(
+        135deg,
+        transparent 0,
+        transparent 7px,
+        rgba(243, 239, 232, 0.12) 7px,
+        rgba(243, 239, 232, 0.12) 9px
+    );
+    border-color: rgba(143, 148, 145, 0.52);
+    color: rgba(243, 239, 232, 0.52);
 }
 
 .booking-time-wave.is-private-booked {
@@ -9437,6 +9450,23 @@ body.blog-journal-page {
     border-bottom: 1px solid transparent;
     box-shadow: none;
     color: #1d261f;
+}
+
+.booking-time-wave.is-standard-booked {
+    opacity: 0.72;
+}
+
+.booking-time-wave.is-standard-booked .booking-private-booked-message {
+    background-color: rgba(143, 148, 145, 0.16);
+    background-image: repeating-linear-gradient(
+        135deg,
+        transparent 0,
+        transparent 7px,
+        rgba(243, 239, 232, 0.12) 7px,
+        rgba(243, 239, 232, 0.12) 9px
+    );
+    border-color: rgba(143, 148, 145, 0.52);
+    color: rgba(243, 239, 232, 0.72);
 }
 
 .booking-time-wave.is-private-booked::before {
@@ -9583,17 +9613,37 @@ body.blog-journal-page {
 
 .booking-confirmation {
     padding: 72px 0;
-    background: #1d261f;
-    box-shadow: 0 0 0 100vmax #1d261f;
+    background: #f3f2ee;
+    box-shadow: 0 0 0 100vmax #f3f2ee;
     clip-path: inset(0 -100vmax);
-    color: var(--barrens-paper-white);
+    color: var(--barrens-evergreen);
     outline: none;
     scroll-margin-top: 96px;
 }
 
+.booking-confirmation-lockup {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.booking-confirmation-check {
+    display: grid;
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
+    place-items: center;
+    background: var(--barrens-evergreen);
+    border: 1px solid var(--barrens-evergreen);
+    border-radius: 50%;
+    color: #fff;
+    font-family: var(--font-heading);
+    font-size: 24px;
+}
+
 .booking-confirmation .eyebrow {
     margin: 0 0 18px;
-    color: #e3a044;
+    color: var(--barrens-evergreen);
 }
 
 .booking-confirmation h2 {
@@ -9618,16 +9668,56 @@ body.blog-journal-page {
     margin: 22px 0 36px;
 }
 
+.booking-confirmation-highlight {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+    margin-bottom: 28px;
+    padding: 28px;
+    background: #fff;
+    border: 1px solid rgba(29, 38, 31, 0.24);
+    border-radius: 7px;
+    box-shadow: 0 8px 26px rgba(29, 38, 31, 0.06);
+}
+
+.booking-confirmation-highlight span,
+.booking-confirmation-guide span {
+    font-family: var(--font-heading);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--barrens-evergreen);
+}
+
+.booking-confirmation-highlight strong {
+    display: block;
+    margin-top: 8px;
+    font-family: var(--font-heading);
+    font-size: 28px;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.booking-confirmation-highlight p {
+    margin: 6px 0 0;
+    font-family: var(--font-body);
+    font-size: 18px;
+}
+
 .booking-confirmation dl {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0 32px;
     margin: 0;
+    padding: 10px 28px;
+    background: #fff;
+    border: 1px solid rgba(29, 38, 31, 0.24);
+    border-radius: 7px;
+    box-shadow: 0 8px 26px rgba(29, 38, 31, 0.06);
 }
 
 .booking-confirmation dl > div {
     padding: 18px 0;
-    border-top: 1px solid rgba(243, 239, 232, 0.22);
+    border-top: 1px solid rgba(29, 38, 31, 0.16);
 }
 
 .booking-confirmation dt {
@@ -9635,13 +9725,14 @@ body.blog-journal-page {
     font-size: 11px;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: rgba(243, 239, 232, 0.65);
+    color: rgba(29, 38, 31, 0.58);
 }
 
 .booking-confirmation dd {
     margin: 6px 0 0;
     font-family: var(--font-body);
     font-size: 18px;
+    overflow-wrap: anywhere;
 }
 
 .booking-confirmation-note {
@@ -9656,8 +9747,62 @@ body.blog-journal-page {
 }
 
 .booking-confirmation-actions .btn-scroll {
-    border-color: rgba(243, 239, 232, 0.48);
-    color: var(--barrens-paper-white);
+    background: #fff;
+    border-color: rgba(29, 38, 31, 0.34);
+    border-radius: 999px;
+    color: var(--barrens-evergreen);
+}
+
+.booking-confirmation-actions .btn-scroll:first-child {
+    background: var(--barrens-evergreen);
+    border-color: var(--barrens-evergreen);
+    color: #fff;
+}
+
+.booking-confirmation-actions .btn-scroll:hover,
+.booking-confirmation-actions .btn-scroll:focus-visible {
+    background: var(--barrens-deep-pine);
+    border-color: var(--barrens-deep-pine);
+    color: #fff;
+}
+
+.booking-confirmation-guide {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+    margin-top: 48px;
+}
+
+.booking-confirmation-guide > div {
+    padding: 28px;
+    background: #fff;
+    border: 1px solid rgba(29, 38, 31, 0.24);
+    border-radius: 7px;
+    box-shadow: 0 8px 26px rgba(29, 38, 31, 0.06);
+}
+
+.booking-confirmation-guide h3 {
+    margin: 12px 0 10px;
+    font-family: var(--font-heading);
+    font-size: 22px;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.booking-confirmation-guide p {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.55;
+}
+
+.booking-confirmation-guide a {
+    display: inline-block;
+    margin-top: 18px;
+    color: var(--barrens-evergreen);
+    font-family: var(--font-heading);
+    font-size: 11px;
+    letter-spacing: 1px;
 }
 
 .booking-availability-retry,
@@ -9671,15 +9816,15 @@ body.blog-journal-page {
     justify-content: center;
     min-height: 44px;
     padding: 12px 20px;
-    background: var(--barrens-brick);
-    border: 1px solid var(--barrens-brick);
-    color: var(--barrens-paper-white);
+    background: var(--barrens-evergreen);
+    border: 1px solid var(--barrens-evergreen);
+    color: var(--barrens-canvas-white);
 }
 
 .booking-payment-retry:hover,
 .booking-payment-retry:focus-visible {
-    background: #6f241f;
-    border-color: #6f241f;
+    background: var(--barrens-deep-pine);
+    border-color: var(--barrens-deep-pine);
     color: var(--barrens-canvas-white);
 }
 
@@ -9727,7 +9872,72 @@ body.blog-journal-page {
     text-transform: uppercase;
 }
 
-.booking-contact-grid input {
+.booking-contact-grid label span {
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.booking-contact-grid .booking-inline-message,
+.booking-cardholder-grid .booking-inline-message {
+    display: block;
+    margin-top: 7px;
+    color: var(--barrens-brick);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.booking-contact-grid .booking-inline-message[hidden],
+.booking-cardholder-grid .booking-inline-message[hidden] {
+    display: none;
+}
+
+.booking-contact-grid input[aria-invalid="true"],
+.booking-cardholder-grid input[aria-invalid="true"] {
+    border-color: var(--barrens-brick);
+    outline: 2px solid rgba(139, 48, 40, 0.16);
+    outline-offset: 1px;
+}
+
+.booking-zip-explainer {
+    grid-column: 1 / -1;
+    padding: 14px 0 0;
+    border-top: 1px solid rgba(29, 38, 31, 0.2);
+    color: var(--barrens-evergreen);
+}
+
+.booking-zip-explainer summary {
+    width: fit-content;
+    cursor: pointer;
+    font-family: var(--font-heading);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.booking-zip-explainer summary:focus-visible {
+    outline: 2px solid var(--barrens-evergreen);
+    outline-offset: 4px;
+}
+
+.booking-zip-explainer p {
+    max-width: 760px;
+    margin: 12px 0 0;
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.booking-zip-explainer a {
+    color: var(--barrens-evergreen);
+    font-weight: 700;
+    text-underline-offset: 3px;
+}
+
+.booking-contact-grid input,
+.booking-cardholder-grid input {
     width: 100%;
     min-height: 50px;
     margin-top: 8px;
@@ -9741,10 +9951,24 @@ body.blog-journal-page {
     text-transform: none;
 }
 
-.booking-contact-grid input:focus-visible {
+.booking-contact-grid input:focus-visible,
+.booking-cardholder-grid input:focus-visible {
     border-color: var(--barrens-evergreen);
     outline: 3px solid rgba(29, 38, 31, 0.18);
     outline-offset: 1px;
+}
+
+.booking-cardholder-grid {
+    margin-top: 18px;
+}
+
+.booking-cardholder-grid label {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
 }
 
 .booking-control-label {
@@ -10856,7 +11080,7 @@ body.blog-journal-page {
 .reservations-page-body .booking-guests-fieldset > legend,
 .reservations-page-body .booking-contact-fieldset > legend,
 .reservations-page-body .booking-payment-fieldset > legend {
-    color: var(--barrens-brick);
+    color: var(--barrens-evergreen);
 }
 
 .reservations-page-body .booking-experience {
@@ -11028,6 +11252,15 @@ body.blog-journal-page {
     padding: 24px 22px 26px;
 }
 
+.booking-payment-panel-body h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-heading);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
 .booking-payment-intro {
     margin: 0;
     font-family: var(--font-body);
@@ -11036,14 +11269,23 @@ body.blog-journal-page {
     color: rgba(29, 38, 31, 0.78);
 }
 
+.booking-card-field-label {
+    margin: 20px 0 8px;
+    font-family: var(--font-heading);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
 .booking-checkout-layout .booking-card-container.is-ready {
-    min-height: 76px;
-    margin-top: 18px;
-    padding: 13px;
+    min-height: 64px;
+    margin-top: 0;
+    padding: 0;
     box-sizing: border-box;
     background: #fff;
-    border: 1px solid rgba(29, 38, 31, 0.32);
-    border-radius: 4px;
+    border: 0;
+    border-radius: 0;
 }
 
 .booking-checkout-layout .booking-payment-security {
@@ -11101,6 +11343,79 @@ body.blog-journal-page {
     margin-top: 18px;
 }
 
+.booking-checkout-submit {
+    width: 100%;
+    min-height: 52px;
+    margin-top: 18px;
+    padding: 14px 20px;
+    background: #8f9491;
+    border: 1px solid #8f9491;
+    border-radius: 4px;
+    color: #fff;
+    font-family: var(--font-heading);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.booking-checkout-submit:hover,
+.booking-checkout-submit:focus-visible {
+    background: #767c78;
+    border-color: #767c78;
+}
+
+.booking-checkout-submit.is-ready {
+    background: var(--barrens-success-green);
+    border-color: var(--barrens-success-green);
+}
+
+.booking-checkout-submit.is-ready:hover,
+.booking-checkout-submit.is-ready:focus-visible {
+    background: #256628;
+    border-color: #256628;
+    outline: 3px solid rgba(47, 125, 50, 0.3);
+    outline-offset: 2px;
+}
+
+.booking-checkout-submit:disabled {
+    background: #b7bab8;
+    border-color: #b7bab8;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.booking-checkout-message {
+    min-height: 1.4em;
+    margin: 10px 0 0;
+    font-family: var(--font-body);
+    font-size: 13px;
+    text-align: center;
+}
+
+.reservations-page-body .booking-checkout-layout #bookingPreviewMessage {
+    min-height: 0;
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    background: #f3efe8;
+    border-left: 4px solid var(--barrens-brick);
+    color: #1d261f;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
+}
+
+.reservations-page-body .booking-checkout-layout #bookingPreviewMessage:empty {
+    display: none;
+}
+
+.reservations-page-body .booking-checkout-layout #bookingPreviewMessage.is-processing,
+.reservations-page-body .booking-checkout-layout #bookingPreviewMessage.is-success {
+    background: rgba(47, 125, 50, 0.1);
+    border-left-color: var(--barrens-success-green);
+    color: #245f27;
+}
+
 .reservations-page-body .booking-checkout-layout .booking-review {
     grid-column: auto;
     position: sticky;
@@ -11141,7 +11456,7 @@ body.blog-journal-page {
     font-family: var(--font-heading);
     font-size: 24px;
     font-weight: 600;
-    color: var(--barrens-brick);
+    color: var(--barrens-evergreen);
 }
 
 .booking-order-item strong,
@@ -11250,8 +11565,8 @@ body.blog-journal-page {
 
 .booking-checkout-layout .booking-review-total button:hover,
 .booking-checkout-layout .booking-review-total button:focus-visible {
-    background: var(--barrens-brick);
-    border-color: var(--barrens-brick);
+    background: var(--barrens-deep-pine);
+    border-color: var(--barrens-deep-pine);
 }
 
 .booking-checkout-layout .booking-review-total button:disabled {
@@ -11273,6 +11588,12 @@ body.blog-journal-page {
         gap: 32px;
     }
 
+    @media (max-width: 600px) {
+        .booking-card-field-label {
+            margin-bottom: 6px;
+        }
+    }
+
     .reservations-page-body .booking-checkout-layout .booking-review {
         position: static;
     }
@@ -11292,7 +11613,7 @@ body.blog-journal-page {
 .reservation-assurance > div {
     min-width: 0;
     padding: 0 36px;
-    border-right: 1px solid rgba(139, 48, 40, 0.3);
+    border-right: 1px solid rgba(29, 38, 31, 0.3);
 }
 
 .reservation-assurance > div:first-child {
@@ -11315,7 +11636,7 @@ body.blog-journal-page {
 .reservation-assurance span {
     margin-bottom: 28px;
     font-size: 11px;
-    color: var(--barrens-brick);
+    color: var(--barrens-evergreen);
 }
 
 .reservation-assurance strong {
@@ -11367,6 +11688,19 @@ body.blog-journal-page {
     }
 
     .booking-confirmation dl {
+        grid-template-columns: 1fr;
+    }
+
+    .booking-confirmation-lockup {
+        display: block;
+    }
+
+    .booking-confirmation-check {
+        margin-bottom: 20px;
+    }
+
+    .booking-confirmation-highlight,
+    .booking-confirmation-guide {
         grid-template-columns: 1fr;
     }
 

@@ -643,7 +643,8 @@ https://templatemo.com/tm-612-parallax-starter
     // --- Contact Form ---
     var contactForm = document.getElementById('contactForm');
     if (contactForm) {
-        var contactScriptUrl = 'https://script.google.com/macros/s/AKfycbwVhNBALd6s23vJPhJRHOZBdpwHVKOOpbOh_vzUWMk-dSN1cfOtu29ynyyGnUQ8LuOH/exec';
+        var contactApi = contactForm.getAttribute('data-contact-api') || '';
+        var contactSubmissionId = '';
         var contactSubmitBtn = contactForm.querySelector('button[type="submit"]');
         var contactSubmitLabel = contactSubmitBtn ? contactSubmitBtn.textContent : '';
         var contactFormError = document.getElementById('contactFormError');
@@ -704,34 +705,69 @@ https://templatemo.com/tm-612-parallax-starter
             var nameField = document.getElementById('contact-name');
             var emailField = document.getElementById('contact-email');
             var messageField = document.getElementById('contact-message');
+            var websiteField = document.getElementById('contact-website');
+            var turnstileField = contactForm.querySelector(
+                'input[name="cf-turnstile-response"]'
+            );
 
             var payload = {
                 name: nameField ? nameField.value.trim() : '',
                 email: emailField ? emailField.value.trim() : '',
-                message: messageField ? messageField.value.trim() : ''
+                message: messageField ? messageField.value.trim() : '',
+                turnstile_token: turnstileField ? turnstileField.value : '',
+                website_url: websiteField ? websiteField.value : '',
+                submission_id: contactSubmissionId
             };
 
             if (contactFormError) {
                 contactFormError.hidden = true;
+            }
+            if (!contactApi || !payload.turnstile_token || !window.crypto.randomUUID) {
+                if (contactFormError) {
+                    contactFormError.hidden = false;
+                }
+                return;
+            }
+            if (!contactSubmissionId) {
+                contactSubmissionId = window.crypto.randomUUID();
+                payload.submission_id = contactSubmissionId;
             }
             if (contactSubmitBtn) {
                 contactSubmitBtn.disabled = true;
                 contactSubmitBtn.textContent = 'SENDING...';
             }
 
-            fetch(contactScriptUrl, {
+            fetch(contactApi, {
                 method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json'
+                },
                 body: JSON.stringify(payload)
             })
+                .then(function (response) {
+                    return response.json().catch(function () {
+                        return {};
+                    }).then(function (result) {
+                        if (!response.ok || result.success !== true) {
+                            throw new Error('Contact delivery failed.');
+                        }
+                    });
+                })
                 .then(function () {
                     contactForm.reset();
+                    contactSubmissionId = '';
+                    if (window.turnstile) {
+                        window.turnstile.reset();
+                    }
                     showContactSent(payload.name);
                 })
                 .catch(function () {
                     if (contactFormError) {
                         contactFormError.hidden = false;
+                    }
+                    if (window.turnstile) {
+                        window.turnstile.reset();
                     }
                 })
                 .finally(function () {
@@ -756,11 +792,13 @@ https://templatemo.com/tm-612-parallax-starter
             vehicleType: null,
             slots: [],
             privateBookedWaves: [],
+            standardBookedWaves: [],
             privatePresaleExpiresAt: null,
             availabilityLoaded: false,
             submitting: false,
             completed: false
         };
+        var validationAttempted = false;
         var reservationApi = window.THE_BARRENS_RESERVATION_API || '';
         var squareConfig = window.THE_BARRENS_SQUARE || {};
         var turnstileConfig = window.THE_BARRENS_TURNSTILE || {};
@@ -768,6 +806,12 @@ https://templatemo.com/tm-612-parallax-starter
         var inviteToken = new URLSearchParams(window.location.search).get('invite') || '';
         var squarePayments = null;
         var squareCard = null;
+        var squareCardFieldValidity = {
+            cardNumber: false,
+            expirationDate: false,
+            cvv: false,
+            postalCode: false
+        };
         var squareInitialization = null;
         var squareSdkInitialization = null;
         var turnstileInitialization = null;
@@ -799,7 +843,13 @@ https://templatemo.com/tm-612-parallax-starter
         var previewSubmit = document.getElementById('bookingPreviewSubmit');
         var previewMessage = document.getElementById('bookingPreviewMessage');
         var customerName = document.getElementById('bookingName');
+        var customerNameMessage = document.getElementById('bookingNameMessage');
         var customerEmail = document.getElementById('bookingEmail');
+        var customerEmailMessage = document.getElementById('bookingEmailMessage');
+        var contactPostalCode = document.getElementById('bookingContactPostalCode');
+        var contactPostalCodeMessage = document.getElementById('bookingContactPostalCodeMessage');
+        var cardholderName = document.getElementById('bookingCardholderName');
+        var cardholderNameMessage = document.getElementById('bookingCardholderNameMessage');
         var websiteHoneypot = document.getElementById('bookingWebsite');
         var paymentContainer = document.getElementById('bookingCardContainer');
         var turnstileContainer = document.getElementById('bookingTurnstile');
@@ -815,6 +865,9 @@ https://templatemo.com/tm-612-parallax-starter
         var confirmationParty = document.getElementById('bookingConfirmationParty');
         var confirmationTotal = document.getElementById('bookingConfirmationTotal');
         var confirmationEmail = document.getElementById('bookingConfirmationEmail');
+        var confirmationLocation = document.getElementById('bookingConfirmationLocation');
+        var confirmationCalendar = document.getElementById('bookingConfirmationCalendar');
+        var confirmationDirections = document.getElementById('bookingConfirmationDirections');
         var confirmationReceipt = document.getElementById('bookingConfirmationReceipt');
         var squareCardStyle = {
             '.input-container': {
@@ -1029,6 +1082,23 @@ https://templatemo.com/tm-612-parallax-starter
                 return squarePayments.card({ style: squareCardStyle });
             }).then(function (card) {
                 squareCard = card;
+                [
+                    'cardBrandChanged',
+                    'errorClassAdded',
+                    'errorClassRemoved',
+                    'focusClassAdded',
+                    'focusClassRemoved',
+                    'postalCodeChanged'
+                ].forEach(function (eventName) {
+                    squareCard.addEventListener(eventName, function (event) {
+                        var detail = event && event.detail;
+                        if (detail && detail.field && detail.currentState) {
+                            squareCardFieldValidity[detail.field] =
+                                Boolean(detail.currentState.isCompletelyValid);
+                            updateBookingReview();
+                        }
+                    });
+                });
                 return squareCard.attach('#bookingCardContainer');
             }).then(function () {
                 if (turnstileConfig.siteKey) {
@@ -1081,6 +1151,54 @@ https://templatemo.com/tm-612-parallax-starter
                 : 'private_standard';
         }
 
+        function parseBookingTime(timeValue) {
+            var match = /^(\d{1,2}):(\d{2})\s+(AM|PM)$/.exec(timeValue || '');
+            if (!match) {
+                return null;
+            }
+            var hour = Number(match[1]) % 12;
+            if (match[3] === 'PM') {
+                hour += 12;
+            }
+            return { hour: hour, minute: Number(match[2]) };
+        }
+
+        function formatConfirmationWindow(timeValue) {
+            var parsed = parseBookingTime(timeValue);
+            if (!parsed) {
+                return timeValue;
+            }
+            var endMinutes = parsed.hour * 60 + parsed.minute + 120;
+            var endHour = Math.floor(endMinutes / 60) % 24;
+            var endMinute = endMinutes % 60;
+            var endPeriod = endHour >= 12 ? 'PM' : 'AM';
+            var endDisplayHour = endHour % 12 || 12;
+            return timeValue + '–' + endDisplayHour + ':'
+                + String(endMinute).padStart(2, '0') + ' ' + endPeriod;
+        }
+
+        function getCalendarTimestamp(dayValue, timeValue, additionalMinutes) {
+            var parsed = parseBookingTime(timeValue);
+            var dayParts = (dayValue || '').split('-').map(Number);
+            if (!parsed || dayParts.length !== 3) {
+                return '';
+            }
+            var value = new Date(Date.UTC(
+                dayParts[0],
+                dayParts[1] - 1,
+                dayParts[2],
+                parsed.hour,
+                parsed.minute + additionalMinutes
+            ));
+            return value.getUTCFullYear()
+                + String(value.getUTCMonth() + 1).padStart(2, '0')
+                + String(value.getUTCDate()).padStart(2, '0')
+                + 'T'
+                + String(value.getUTCHours()).padStart(2, '0')
+                + String(value.getUTCMinutes()).padStart(2, '0')
+                + '00';
+        }
+
         function showBookingConfirmation(data) {
             if (!bookingConfirmation) {
                 return;
@@ -1092,10 +1210,35 @@ https://templatemo.com/tm-612-parallax-starter
                 : 'Payment received. Confirmation is processing.';
             confirmationExperience.textContent = reviewExperience.textContent;
             confirmationDate.textContent = reviewDate.textContent;
-            confirmationTime.textContent = reviewTime.textContent;
+            confirmationTime.textContent = formatConfirmationWindow(reviewTime.textContent);
             confirmationParty.textContent = reviewParty.textContent;
             confirmationTotal.textContent = reviewTotal.textContent;
             confirmationEmail.textContent = customerEmail.value.trim();
+            confirmationLocation.textContent = data.arrival_address || 'Arrival directions pending';
+
+            var calendarStart = getCalendarTimestamp(bookingState.day, bookingState.time, 0);
+            var calendarEnd = getCalendarTimestamp(bookingState.day, bookingState.time, 120);
+            if (calendarStart && calendarEnd) {
+                var calendarParameters = new URLSearchParams({
+                    action: 'TEMPLATE',
+                    text: 'The Barrens U-Pick Reservation',
+                    dates: calendarStart + '/' + calendarEnd,
+                    ctz: 'America/New_York',
+                    details: 'Reservation ' + data.reservation_id
+                        + '. Arrive at your selected time. Late arrival does not extend the field window.',
+                    location: data.arrival_address || 'Stockton Springs, Maine'
+                });
+                confirmationCalendar.href = 'https://calendar.google.com/calendar/render?'
+                    + calendarParameters.toString();
+            }
+
+            if (data.arrival_address) {
+                confirmationDirections.href = 'https://www.google.com/maps/search/?api=1&query='
+                    + encodeURIComponent(data.arrival_address);
+                confirmationDirections.hidden = false;
+            } else {
+                confirmationDirections.hidden = true;
+            }
 
             if (data.receipt_url) {
                 confirmationReceipt.href = data.receipt_url;
@@ -1111,11 +1254,11 @@ https://templatemo.com/tm-612-parallax-starter
         }
 
         function waitForReservationConfirmation(paymentResult, attempt) {
-            if (paymentResult.status === 'confirmed' || attempt >= 12) {
+            if (paymentResult.status === 'confirmed' || attempt >= 36) {
                 return Promise.resolve(paymentResult);
             }
             return new Promise(function (resolve) {
-                setTimeout(resolve, 1000);
+                setTimeout(resolve, 5000);
             }).then(function () {
                 return fetch(
                     squareConfig.statusApi + '?id=' + encodeURIComponent(paymentResult.reservation_id),
@@ -1145,7 +1288,14 @@ https://templatemo.com/tm-612-parallax-starter
             return Boolean(bookingState.slotId
                 && bookingState.vehicleType
                 && customerName.value.trim() && customerEmail.validity.valid
-                && squareCard && squarePayments && turnstileToken)
+                && contactPostalCode.validity.valid
+                && cardholderName.value.trim() && cardholderName.validity.valid
+                && squareCard && squarePayments
+                && squareCardFieldValidity.cardNumber
+                && squareCardFieldValidity.expirationDate
+                && squareCardFieldValidity.cvv
+                && squareCardFieldValidity.postalCode
+                && turnstileToken)
                 && !bookingState.completed
                 && bookingState.adults + bookingState.children <= getGuestLimit();
         }
@@ -1240,8 +1390,55 @@ https://templatemo.com/tm-612-parallax-starter
             }
             reviewTotal.textContent = formattedTotal;
             paymentTotal.textContent = formattedTotal;
-            previewSubmit.disabled = !isBookingReady() || bookingState.submitting;
+            var showFieldMessages = validationAttempted
+                || Boolean(bookingState.slotId && bookingState.vehicleType
+                    && cardholderName.value.trim() && squareCard && turnstileToken);
+            var nameIsMissing = showFieldMessages && !customerName.value.trim();
+            var emailIsMissing = showFieldMessages && !customerEmail.value.trim();
+            var emailIsInvalid = showFieldMessages && Boolean(customerEmail.value.trim())
+                && !customerEmail.validity.valid;
+            var postalCodeIsInvalid = showFieldMessages && Boolean(contactPostalCode.value.trim())
+                && !contactPostalCode.validity.valid;
+            var cardholderNameIsMissing = showFieldMessages && !cardholderName.value.trim();
+            customerNameMessage.hidden = !nameIsMissing;
+            customerEmailMessage.hidden = !emailIsMissing;
+            customerEmailMessage.textContent = emailIsInvalid
+                ? 'Please enter a valid email address.'
+                : 'Please enter your email address. It is required for this reservation.';
+            customerEmailMessage.hidden = !(emailIsMissing || emailIsInvalid);
+            contactPostalCodeMessage.hidden = !postalCodeIsInvalid;
+            cardholderNameMessage.hidden = !cardholderNameIsMissing;
+            customerName.setAttribute('aria-invalid', nameIsMissing ? 'true' : 'false');
+            customerEmail.setAttribute('aria-invalid', (emailIsMissing || emailIsInvalid) ? 'true' : 'false');
+            contactPostalCode.setAttribute('aria-invalid', postalCodeIsInvalid ? 'true' : 'false');
+            cardholderName.setAttribute('aria-invalid', cardholderNameIsMissing ? 'true' : 'false');
+            var bookingIsReady = isBookingReady();
+            previewSubmit.classList.toggle('is-ready', bookingIsReady);
+            previewSubmit.disabled = bookingState.submitting || bookingState.completed;
+            if (validationAttempted && !bookingState.submitting && !bookingState.completed) {
+                previewMessage.textContent = getMissingRequirementMessage();
+            }
             updateCounterButtons();
+        }
+
+        function getMissingRequirementMessage() {
+            var missing = [];
+            if (!bookingState.day) missing.push('choose a reservation date');
+            if (!bookingState.slotId) missing.push('choose an arrival time');
+            if (!bookingState.vehicleType) missing.push('choose a vehicle');
+            if (!customerName.value.trim()) missing.push('enter the reservation or party name');
+            if (!customerEmail.value.trim()) {
+                missing.push('enter your email address');
+            } else if (!customerEmail.validity.valid) {
+                missing.push('enter a valid email address');
+            }
+            if (!contactPostalCode.validity.valid) missing.push('correct the optional home ZIP code');
+            if (!cardholderName.value.trim()) missing.push('enter the name shown on the card');
+            if (!squareCard || !squarePayments) missing.push('wait for the secure card form');
+            if (!turnstileToken) missing.push('complete the security check');
+            return missing.length
+                ? 'Please complete the highlighted fields and required selections above.'
+                : 'Please complete the secure card details.';
         }
 
         function getVisibleSlots() {
@@ -1255,6 +1452,12 @@ https://templatemo.com/tm-612-parallax-starter
                 return getSlotDay(slot) === bookingState.day;
             });
             var waveGroups = new Map();
+            var privateBookedWaveKeys = new Set(bookingState.privateBookedWaves.map(function (waveStartsAt) {
+                return new Date(waveStartsAt).toISOString();
+            }));
+            var standardBookedWaveKeys = new Set(bookingState.standardBookedWaves.map(function (waveStartsAt) {
+                return new Date(waveStartsAt).toISOString();
+            }));
             timeGrid.innerHTML = '';
 
             if (!bookingState.day) {
@@ -1269,21 +1472,42 @@ https://templatemo.com/tm-612-parallax-starter
                 : 'Four arrival times are offered within each two hour field access window, one car per time slot.';
 
             slots.forEach(function (slot) {
-                if (!waveGroups.has(slot.wave_starts_at)) {
-                    waveGroups.set(slot.wave_starts_at, []);
+                var waveKey = new Date(slot.wave_starts_at).toISOString();
+                if (!waveGroups.has(waveKey)) {
+                    waveGroups.set(waveKey, []);
                 }
-                waveGroups.get(slot.wave_starts_at).push(slot);
+                waveGroups.get(waveKey).push(slot);
             });
 
             bookingState.privateBookedWaves.forEach(function (waveStartsAt) {
-                if (getSlotDay({ starts_at: waveStartsAt }) === bookingState.day && !waveGroups.has(waveStartsAt)) {
-                    waveGroups.set(waveStartsAt, []);
+                var waveKey = new Date(waveStartsAt).toISOString();
+                if (getSlotDay({ starts_at: waveStartsAt }) === bookingState.day && !waveGroups.has(waveKey)) {
+                    waveGroups.set(waveKey, []);
+                }
+            });
+            bookingState.standardBookedWaves.forEach(function (waveStartsAt) {
+                var waveKey = new Date(waveStartsAt).toISOString();
+                if (getSlotDay({ starts_at: waveStartsAt }) === bookingState.day && !waveGroups.has(waveKey)) {
+                    waveGroups.set(waveKey, []);
                 }
             });
 
+            if (bookingState.type === 'standard') {
+                [6, 9, 12, 15, 18].forEach(function (hour) {
+                    var waveKey = new Date(
+                        bookingState.day + 'T' + String(hour).padStart(2, '0') + ':00:00-04:00'
+                    ).toISOString();
+                    if (!waveGroups.has(waveKey)) {
+                        waveGroups.set(waveKey, []);
+                    }
+                });
+            }
+
             Array.from(waveGroups.keys()).sort().forEach(function (waveStartsAt) {
                 var waveSlots = waveGroups.get(waveStartsAt);
-                var isPrivateBooked = bookingState.privateBookedWaves.indexOf(waveStartsAt) !== -1;
+                var isPrivateBooked = privateBookedWaveKeys.has(waveStartsAt);
+                var isStandardBooked = bookingState.type === 'private'
+                    && standardBookedWaveKeys.has(waveStartsAt);
                 var waveLabel = formatWaveTime(waveStartsAt);
                 var wave = document.createElement('div');
                 var waveHeading = document.createElement('div');
@@ -1293,14 +1517,17 @@ https://templatemo.com/tm-612-parallax-starter
                 var sunsetSafety = null;
                 wave.className = 'booking-time-wave';
                 wave.classList.toggle('is-private-booked', isPrivateBooked);
+                wave.classList.toggle('is-standard-booked', isStandardBooked);
                 wave.setAttribute('role', 'group');
                 wave.setAttribute(
                     'aria-label',
                     waveLabel === '6 PM'
                         ? '6 PM sunset window, guests must exit the fields by dusk, picking after dark is not permitted'
-                        : waveLabel + ' two hour window' + (isPrivateBooked ? ', Private Barrens Pass booked' : '')
+                        : waveLabel + ' two hour window'
+                            + (isPrivateBooked ? ', Private Barrens Pass booked' : '')
+                            + (isStandardBooked ? ', standard reservations booked' : '')
                 );
-                if (isPrivateBooked) {
+                if (isPrivateBooked || isStandardBooked) {
                     wave.setAttribute('aria-disabled', 'true');
                 }
                 waveHeading.className = 'booking-time-wave-heading';
@@ -1313,12 +1540,29 @@ https://templatemo.com/tm-612-parallax-starter
                 waveHeading.appendChild(waveNote);
                 wave.appendChild(waveHeading);
 
-                if (isPrivateBooked) {
+                if (isPrivateBooked || isStandardBooked) {
                     var bookedMessage = document.createElement('strong');
                     bookedMessage.className = 'booking-private-booked-message';
-                    bookedMessage.textContent = 'PRIVATE PASS BOOKED';
+                    bookedMessage.textContent = isPrivateBooked
+                        ? 'PRIVATE PASS BOOKED'
+                        : 'STANDARD BOOKINGS IN THIS WINDOW';
                     waveOptions.appendChild(bookedMessage);
                 } else {
+                    if (bookingState.type === 'standard') {
+                        var openSlotsByTime = new Map(waveSlots.map(function (slot) {
+                            return [new Date(slot.starts_at).getTime(), slot];
+                        }));
+                        waveSlots = [0, 10, 20, 30].map(function (minute) {
+                            var expectedTime = new Date(new Date(waveStartsAt).getTime() + minute * 60 * 1000);
+                            return openSlotsByTime.get(expectedTime.getTime()) || {
+                                id: null,
+                                starts_at: expectedTime.toISOString(),
+                                wave_starts_at: waveStartsAt,
+                                experience: 'standard',
+                                isBooked: true
+                            };
+                        });
+                    }
                     waveSlots.sort(function (firstSlot, secondSlot) {
                         return firstSlot.starts_at.localeCompare(secondSlot.starts_at);
                     }).forEach(function (slot) {
@@ -1327,24 +1571,32 @@ https://templatemo.com/tm-612-parallax-starter
                         timeButton.type = 'button';
                         timeButton.className = 'booking-time-option';
                         timeButton.textContent = time;
-                        timeButton.title = 'Choose ' + time;
+                        timeButton.title = slot.isBooked ? time + ' — booked' : 'Choose ' + time;
 
-                        if (slot.id === bookingState.slotId) {
+                        if (slot.isBooked) {
+                            timeButton.classList.add('is-booked');
+                            timeButton.disabled = true;
+                            timeButton.setAttribute('aria-label', time + ', booked');
+                        }
+
+                        if (slot.id && slot.id === bookingState.slotId) {
                             timeButton.classList.add('is-selected');
                             timeButton.setAttribute('aria-pressed', 'true');
                         } else {
                             timeButton.setAttribute('aria-pressed', 'false');
                         }
 
-                        timeButton.addEventListener('click', function () {
-                            bookingState.time = time;
-                            bookingState.slotId = slot.id;
-                            previewMessage.textContent = '';
-                            renderBookingTimes();
-                            updateBookingReview();
-                            initializeTurnstile();
-                            initializeSquarePayment();
-                        });
+                        if (!slot.isBooked) {
+                            timeButton.addEventListener('click', function () {
+                                bookingState.time = time;
+                                bookingState.slotId = slot.id;
+                                previewMessage.textContent = '';
+                                renderBookingTimes();
+                                updateBookingReview();
+                                initializeTurnstile();
+                                initializeSquarePayment();
+                            });
+                        }
                         waveOptions.appendChild(timeButton);
                     });
                 }
@@ -1449,6 +1701,9 @@ https://templatemo.com/tm-612-parallax-starter
             }
             bookingState.slots = getLocalPreviewSlots();
             bookingState.privateBookedWaves = getLocalPreviewPrivateBookedWaves();
+            bookingState.standardBookedWaves = [
+                '2027-08-03T09:00:00-04:00'
+            ];
             bookingState.availabilityLoaded = true;
             availabilityMessage.textContent = 'Local preview availability only. These times are not live reservations.';
             availabilityRetry.hidden = true;
@@ -1482,6 +1737,9 @@ https://templatemo.com/tm-612-parallax-starter
                     bookingState.slots = Array.isArray(data.slots) ? data.slots : [];
                     bookingState.privateBookedWaves = Array.isArray(data.privateBookedWaves)
                         ? data.privateBookedWaves
+                        : [];
+                    bookingState.standardBookedWaves = Array.isArray(data.standardBookedWaves)
+                        ? data.standardBookedWaves
                         : [];
                     bookingState.privatePresaleExpiresAt =
                         typeof data.privatePresaleExpiresAt === 'string'
@@ -1528,6 +1786,8 @@ https://templatemo.com/tm-612-parallax-starter
 
         customerName.addEventListener('input', updateBookingReview);
         customerEmail.addEventListener('input', updateBookingReview);
+        contactPostalCode.addEventListener('input', updateBookingReview);
+        cardholderName.addEventListener('input', updateBookingReview);
         vehicleButtons.forEach(function (button) {
             button.addEventListener('click', function () {
                 bookingState.vehicleType = button.getAttribute('data-booking-vehicle');
@@ -1552,20 +1812,27 @@ https://templatemo.com/tm-612-parallax-starter
             });
         });
 
+        function setPaymentProgressMessage(message, state) {
+            previewMessage.textContent = message;
+            previewMessage.classList.remove('is-error', 'is-processing', 'is-success');
+            previewMessage.classList.add('is-' + state);
+        }
+
         bookingForm.addEventListener('submit', function (event) {
             event.preventDefault();
             if (!isBookingReady()) {
-                bookingForm.reportValidity();
-                previewMessage.textContent = 'Choose a date, time, vehicle, complete your contact details, and finish security verification.';
+                validationAttempted = true;
+                setPaymentProgressMessage(getMissingRequirementMessage(), 'error');
+                updateBookingReview();
                 return;
             }
 
             bookingState.submitting = true;
             previewSubmit.textContent = 'PROCESSING PAYMENT...';
-            previewMessage.textContent = 'Securing your reservation...';
+            setPaymentProgressMessage('Securing your reservation...', 'processing');
             updateBookingReview();
 
-            var nameParts = customerName.value.trim().split(/\s+/);
+            var nameParts = cardholderName.value.trim().split(/\s+/);
             var billingContact = {
                 givenName: nameParts.shift() || '',
                 familyName: nameParts.join(' '),
@@ -1585,6 +1852,7 @@ https://templatemo.com/tm-612-parallax-starter
                     vehicle_type: bookingState.vehicleType,
                     guest_name: customerName.value.trim(),
                     guest_email: customerEmail.value.trim(),
+                    guest_postal_code: contactPostalCode.value.trim() || null,
                     turnstile_token: turnstileToken,
                     invite_token: inviteToken || null,
                     website_url: websiteHoneypot.value,
@@ -1601,7 +1869,7 @@ https://templatemo.com/tm-612-parallax-starter
                 heldReservation = hold;
                 reviewTotal.textContent = '$' + hold.amount;
                 paymentTotal.textContent = '$' + hold.amount;
-                previewMessage.textContent = 'Verifying your card securely...';
+                setPaymentProgressMessage('Verifying your card securely...', 'processing');
                 return squareCard.tokenize({
                     amount: hold.amount,
                     currencyCode: hold.currency,
@@ -1643,23 +1911,35 @@ https://templatemo.com/tm-612-parallax-starter
                     return data;
                 });
             }).then(function (data) {
-                previewMessage.textContent = 'Payment received. Waiting for signed confirmation...';
-                return waitForReservationConfirmation(data, 0);
-            }).then(function (data) {
                 bookingState.submitting = false;
                 bookingState.completed = true;
-                previewSubmit.textContent = data.status === 'confirmed'
-                    ? 'RESERVATION CONFIRMED'
-                    : 'PAYMENT RECEIVED';
-                previewMessage.textContent = data.status === 'confirmed'
-                    ? 'Payment verified. Reservation ' + data.reservation_id + ' is confirmed.'
-                    : 'Payment received. Signed confirmation is processing.';
+                previewSubmit.textContent = 'PAYMENT RECEIVED';
+                setPaymentProgressMessage('Payment received. Signed confirmation is processing.', 'success');
                 updateBookingReview();
                 showBookingConfirmation(data);
+
+                waitForReservationConfirmation(data, 0).then(function (statusData) {
+                    if (statusData.status !== 'confirmed') {
+                        return;
+                    }
+                    previewSubmit.textContent = 'RESERVATION CONFIRMED';
+                    setPaymentProgressMessage(
+                        'Payment verified. Reservation ' + statusData.reservation_id + ' is confirmed.',
+                        'success'
+                    );
+                    confirmationTitle.textContent = 'Your field window is reserved.';
+                    if (statusData.receipt_url) {
+                        confirmationReceipt.href = statusData.receipt_url;
+                        confirmationReceipt.hidden = false;
+                    }
+                    loadAvailability();
+                }).catch(function () {
+                    confirmationTitle.textContent = 'Payment received. Confirmation is delayed.';
+                });
             }).catch(function (error) {
                 bookingState.submitting = false;
                 previewSubmit.innerHTML = 'PAY &amp; CONFIRM <span aria-hidden="true">&rarr;</span>';
-                previewMessage.textContent = error.message;
+                setPaymentProgressMessage(error.message, 'error');
                 turnstileToken = '';
                 if (window.turnstile && turnstileWidgetId !== null) {
                     window.turnstile.reset(turnstileWidgetId);
@@ -1671,9 +1951,12 @@ https://templatemo.com/tm-612-parallax-starter
 
         var bookingResult = new URLSearchParams(window.location.search).get('booking');
         if (bookingResult === 'success') {
-            previewMessage.textContent = 'Payment received. Your confirmation is on its way by email.';
+            setPaymentProgressMessage(
+                'Payment received. Your confirmation is on its way by email.',
+                'success'
+            );
         } else if (bookingResult === 'cancelled') {
-            previewMessage.textContent = 'Checkout was cancelled. No payment was taken.';
+            setPaymentProgressMessage('Checkout was cancelled. No payment was taken.', 'error');
         }
 
         renderBookingCalendar();

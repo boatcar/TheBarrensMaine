@@ -19,6 +19,7 @@ export type ReservationHoldPayload = {
   vehicle_type: VehicleType;
   guest_name: string;
   guest_email: string;
+  guest_postal_code: string | null;
   turnstile_token: string;
   invite_token: string | null;
   website_url: string;
@@ -31,6 +32,15 @@ export type PaymentPayload = {
   verification_token: string;
 };
 
+export type ContactPayload = {
+  name: string;
+  email: string;
+  message: string;
+  turnstile_token: string;
+  website_url: string;
+  submission_id: string;
+};
+
 export type ValidationResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string };
@@ -40,9 +50,12 @@ const UUID_PATTERN =
 const SOURCE_ID_PATTERN = /^[\x21-\x7E]{1,256}$/;
 const VERIFICATION_TOKEN_PATTERN = /^[\x21-\x7E]{1,2048}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const POSTAL_CODE_PATTERN = /^\d{5}(?:-\d{4})?$/;
 const FORBIDDEN_MONEY_KEY = /(amount|price|discount)/i;
 // deno-lint-ignore no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F]/;
+const CONTACT_CONTROL_CHARACTERS =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
 function invalid<T>(error: string): ValidationResult<T> {
   return { ok: false, error };
@@ -161,6 +174,12 @@ export function validateReservationHoldPayload(
 
   const guest = normalizeGuest(input);
   if (!guest.ok) return invalid(guest.error);
+  const guestPostalCode = typeof input.guest_postal_code === "string"
+    ? input.guest_postal_code.trim()
+    : "";
+  if (guestPostalCode && !POSTAL_CODE_PATTERN.test(guestPostalCode)) {
+    return invalid("Please enter a valid five-digit home ZIP code.");
+  }
 
   const turnstileToken = typeof input.turnstile_token === "string"
     ? input.turnstile_token.trim()
@@ -189,6 +208,7 @@ export function validateReservationHoldPayload(
       vehicle_type: vehicleType as VehicleType,
       guest_name: guest.guestName,
       guest_email: guest.guestEmail,
+      guest_postal_code: guestPostalCode || null,
       turnstile_token: turnstileToken,
       invite_token: inviteToken,
       website_url: "",
@@ -228,6 +248,57 @@ export function validatePaymentPayload(
       reservation_id: reservationId.toLowerCase(),
       source_id: sourceId,
       verification_token: verificationToken,
+    },
+  };
+}
+
+export function validateContactPayload(
+  input: unknown,
+): ValidationResult<ContactPayload> {
+  if (!isRecord(input)) {
+    return invalid("Contact details are incomplete.");
+  }
+  if (typeof input.website_url !== "string" || input.website_url !== "") {
+    return invalid("Contact details could not be validated.");
+  }
+
+  const guest = normalizeGuest({
+    guest_name: input.name,
+    guest_email: input.email,
+  });
+  if (!guest.ok) return invalid(guest.error);
+
+  const message = typeof input.message === "string"
+    ? input.message.trim()
+    : "";
+  if (
+    message.length < 1 || message.length > 5_000 ||
+    CONTACT_CONTROL_CHARACTERS.test(message)
+  ) {
+    return invalid("Please enter a message (up to 5,000 characters).");
+  }
+
+  const turnstileToken = typeof input.turnstile_token === "string"
+    ? input.turnstile_token.trim()
+    : "";
+  if (!turnstileToken || turnstileToken.length > 2_048) {
+    return invalid("Bot verification could not be validated.");
+  }
+
+  const submissionId = input.submission_id;
+  if (typeof submissionId !== "string" || !UUID_PATTERN.test(submissionId)) {
+    return invalid("Contact submission is invalid.");
+  }
+
+  return {
+    ok: true,
+    value: {
+      name: guest.guestName,
+      email: guest.guestEmail,
+      message,
+      turnstile_token: turnstileToken,
+      website_url: "",
+      submission_id: submissionId.toLowerCase(),
     },
   };
 }

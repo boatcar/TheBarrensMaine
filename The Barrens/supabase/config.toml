@@ -18,3 +18,9 @@ verify_jwt = true
 
 [functions.admin]
 verify_jwt = false
+
+[functions.contact]
+verify_jwt = false
+
+[functions.reservation-management]
+verify_jwt = false

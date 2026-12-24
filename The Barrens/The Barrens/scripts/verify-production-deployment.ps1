@@ -37,9 +37,10 @@ function Require-Header {
     }
 }
 
-$marker = Require-Content "/deployment-version.json" "reservation-admin-2026-12"
+$marker = Require-Content "/deployment-version.json" "reservation-management-2026-12"
 $reservations = Require-Content "/reservations" "<title>U-Pick Reservations"
-$admin = Require-Content "/admin" "<title>Reservation Admin"
+$admin = Require-Content "/farm-office" "<title>Reservation Admin"
+$management = Require-Content "/manage-reservation" "<title>Manage Reservation"
 $adminConfig = Require-Content "/admin-config.js" "THE_BARRENS_ADMIN"
 $reservationConfig = Require-Content "/reservation-config.js" "THE_BARRENS_SQUARE"
 
@@ -55,8 +56,14 @@ if ($adminConfig.Content -notmatch "squareEnvironment:\s*['""]production['""]") 
 if ($adminConfig.Content -match "squareupsandbox\.com|SET_SUPABASE_ANON_KEY") {
     throw "Production admin-config.js contains a Sandbox URL or placeholder key."
 }
+if ($reservationConfig.Content -notmatch "managementApi:\s*['""]https://[^'""]+/functions/v1/reservation-management['""]") {
+    throw "Production reservation-config.js is missing the reservation management endpoint."
+}
+if ($adminConfig.Content -notmatch "managementApiUrl:\s*['""]https://[^'""]+/functions/v1/reservation-management['""]") {
+    throw "Production admin-config.js is missing the reservation management endpoint."
+}
 
-foreach ($response in @($reservations, $admin)) {
+foreach ($response in @($reservations, $admin, $management)) {
     Require-Header $response "Strict-Transport-Security" "max-age=31536000"
     Require-Header $response "X-Content-Type-Options" "nosniff"
     Require-Header $response "X-Frame-Options" "DENY"

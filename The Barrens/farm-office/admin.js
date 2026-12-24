@@ -17,6 +17,7 @@
   var moveSlotSelect = document.getElementById("moveSlotSelect");
   var moveMessage = document.getElementById("moveMessage");
   var confirmMove = document.getElementById("confirmMove");
+  var exportTravelReport = document.getElementById("exportTravelReport");
 
   function readSession() {
     try {
@@ -175,6 +176,7 @@
     if (!session) {
       throw new Error("Sign in to continue.");
     }
+
     if (session.expiresAt < Date.now() + 30000) {
       await refreshSession();
     }
@@ -197,6 +199,135 @@
       throw error;
     }
     return payload;
+  }
+
+  async function downloadWithAuth(path, retry) {
+    if (!session) {
+      throw new Error("Sign in to continue.");
+    }
+    if (session.expiresAt < Date.now() + 30000) {
+      await refreshSession();
+    }
+    var response = await fetch(config.apiUrl + path, {
+      headers: {
+        Authorization: "Bearer " + session.accessToken,
+        Accept: "text/csv",
+      },
+    });
+    if (response.status === 401 && retry !== false) {
+      await refreshSession();
+      return downloadWithAuth(path, false);
+    }
+    if (!response.ok) {
+      var payload = await response.json().catch(function () {
+        return {};
+      });
+      throw new Error(payload.error || "Report download failed.");
+    }
+    return response.blob();
+  }
+
+  async function downloadTravelZipReport() {
+    exportTravelReport.disabled = true;
+    setMessage(calendarMessage, "Preparing travel ZIP report...", false);
+    try {
+      var blob = await downloadWithAuth("/travel-report.csv");
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = "the-barrens-travel-zip-report.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setMessage(calendarMessage, "Travel ZIP report downloaded.", false);
+    } catch (error) {
+      setMessage(calendarMessage, error.message, true);
+    } finally {
+      exportTravelReport.disabled = false;
+    }
+  }
+
+  async function requestRefund(reservation, reason) {
+    if (!session) {
+      throw new Error("Sign in to continue.");
+    }
+    if (session.expiresAt < Date.now() + 30000) {
+      await refreshSession();
+    }
+    var response = await fetch(config.managementApiUrl, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + session.accessToken,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        reservation_id: reservation.id,
+        reason: reason,
+      }),
+    });
+    var payload = await response.json().catch(function () {
+      return {};
+    });
+    if (!response.ok) {
+      throw new Error(payload.error || "Refund could not be started.");
+    }
+    return payload;
+  }
+
+  async function cancelAndRefund(reservation, reason) {
+    var label = reason === "weather_closure"
+      ? "Weather refund"
+      : "Cancel & refund";
+    if (!window.confirm(
+      label + " for " + reservation.customer_name +
+      "? A full Square refund will be requested and this cannot be undone."
+    )) {
+      return;
+    }
+    setMessage(calendarMessage, "Submitting full refund securely...", false);
+    try {
+      await requestRefund(reservation, reason);
+      setMessage(
+        calendarMessage,
+        "Full refund submitted. The slot will release after Square confirms it.",
+        false,
+      );
+      await loadDay();
+    } catch (error) {
+      setMessage(calendarMessage, error.message, true);
+    }
+  }
+
+  async function refundWave(reservations) {
+    var refundable = reservations.filter(function (reservation) {
+      return reservation.status === "confirmed" &&
+        reservation.payment_status === "paid";
+    });
+    if (!refundable.length || !window.confirm(
+      "Issue full weather refunds for " + refundable.length +
+      " reservation" + (refundable.length === 1 ? "" : "s") +
+      " in this wave? This cannot be undone."
+    )) {
+      return;
+    }
+    setMessage(calendarMessage, "Submitting weather refunds...", false);
+    var results = await Promise.allSettled(refundable.map(function (reservation) {
+      return requestRefund(reservation, "weather_closure");
+    }));
+    var failed = results.filter(function (result) {
+      return result.status === "rejected";
+    });
+    setMessage(
+      calendarMessage,
+      failed.length
+        ? (refundable.length - failed.length) + " refund(s) submitted; " +
+          failed.length + " require manual review."
+        : "All weather refunds were submitted. Slots release after Square confirmation.",
+      failed.length > 0,
+    );
+    await loadDay();
   }
 
   function showCalendar() {
@@ -239,6 +370,13 @@
     ));
     details.appendChild(element("span", "", reservation.vehicle_type));
     details.appendChild(element("span", "", reservation.customer_email));
+    if (reservation.contact_postal_code) {
+      details.appendChild(element(
+        "span",
+        "",
+        "Home ZIP: " + reservation.contact_postal_code,
+      ));
+    }
     card.appendChild(details);
 
     var statuses = element("div", "guest-details");
@@ -257,6 +395,18 @@
         openMoveDialog(reservation);
       });
       actions.appendChild(moveButton);
+      if (reservation.payment_status === "paid") {
+        var refundButton = element(
+          "button",
+          "button button-danger",
+          "Cancel & Refund",
+        );
+        refundButton.type = "button";
+        refundButton.addEventListener("click", function () {
+          cancelAndRefund(reservation, "staff_cancellation");
+        });
+        actions.appendChild(refundButton);
+      }
     }
     var url = paymentUrl(reservation.square_payment_id);
     if (url) {
@@ -303,6 +453,27 @@
           ? "Private"
           : wave.remaining_standard_capacity + " remaining",
       ));
+      var waveReservations = [];
+      (wave.slots || []).forEach(function (slot) {
+        (slot.reservations || []).forEach(function (reservation) {
+          waveReservations.push(reservation);
+        });
+      });
+      if (waveReservations.some(function (reservation) {
+        return reservation.status === "confirmed" &&
+          reservation.payment_status === "paid";
+      })) {
+        var weatherRefundButton = element(
+          "button",
+          "button button-danger",
+          "Refund Wave",
+        );
+        weatherRefundButton.type = "button";
+        weatherRefundButton.addEventListener("click", function () {
+          refundWave(waveReservations);
+        });
+        heading.appendChild(weatherRefundButton);
+      }
       waveCard.appendChild(heading);
 
       var slots = element("div", "slot-list");
@@ -466,6 +637,7 @@
     showLogin("");
   });
   document.getElementById("refreshDay").addEventListener("click", loadDay);
+  exportTravelReport.addEventListener("click", downloadTravelZipReport);
   document.getElementById("previousDay").addEventListener("click", function () {
     changeDay(-1);
   });

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Manage Reservation | The Barrens</title>
+    <link rel="stylesheet" href="manage-reservation.css?v=1">
+</head>
+<body>
+    <main class="manage-shell">
+        <a class="brand" href="welcomehome.html">THE BARRENS</a>
+        <section class="manage-card" aria-labelledby="manageTitle">
+            <p class="eyebrow">PRIVATE RESERVATION MANAGEMENT</p>
+            <h1 id="manageTitle">Manage your field time</h1>
+            <p id="manageMessage" class="message" role="status" aria-live="polite">Loading your reservation...</p>
+            <div id="reservationDetails" hidden>
+                <dl>
+                    <div><dt>Experience</dt><dd id="manageExperience"></dd></div>
+                    <div><dt>Arrival</dt><dd id="manageArrival"></dd></div>
+                    <div><dt>Party</dt><dd id="manageParty"></dd></div>
+                    <div><dt>Amount paid</dt><dd id="manageAmount"></dd></div>
+                    <div><dt>Status</dt><dd id="manageStatus"></dd></div>
+                </dl>
+                <div id="refundPanel" class="refund-panel">
+                    <h2>Need to cancel?</h2>
+                    <p id="refundPolicy"></p>
+                    <label for="cancellationReason">Reason for cancellation
+                        <select id="cancellationReason">
+                            <option value="plans_changed">Plans changed</option>
+                            <option value="travel_issue">Travel issue</option>
+                            <option value="health_or_family">Health or family reason</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </label>
+                    <button id="cancelReservation" type="button">CANCEL &amp; REQUEST FULL REFUND</button>
+                </div>
+            </div>
+            <p class="help">Questions or a cancellation within 72 hours? Email <a href="mailto:hello@thebarrensmaine.com">hello@thebarrensmaine.com</a>.</p>
+        </section>
+    </main>
+    <script src="reservation-config.js?v=5"></script>
+    <script src="manage-reservation.js?v=1"></script>
+</body>
+</html>

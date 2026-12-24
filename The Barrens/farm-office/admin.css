@@ -136,6 +136,16 @@ select {
   color: var(--green-dark);
 }
 
+.button-danger {
+  background: var(--danger);
+  color: var(--paper);
+}
+
+.button-danger:hover,
+.button-danger:focus-visible {
+  background: #7f2d24;
+}
+
 .button:disabled {
   cursor: wait;
   opacity: 0.55;

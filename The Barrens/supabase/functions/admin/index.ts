@@ -64,6 +64,39 @@ function validDate(value: string) {
     date.getUTCDate() === day;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function addContactPostalCodes(
+  dayView: unknown,
+  rows: Array<{ reservation_id: string; contact_postal_code: string | null }>,
+) {
+  if (!isRecord(dayView) || !Array.isArray(dayView.waves)) return dayView;
+  const postalCodes = new Map(
+    rows.map((row) => [row.reservation_id, row.contact_postal_code]),
+  );
+  for (const wave of dayView.waves) {
+    if (!isRecord(wave) || !Array.isArray(wave.slots)) continue;
+    for (const slot of wave.slots) {
+      if (!isRecord(slot) || !Array.isArray(slot.reservations)) continue;
+      for (const reservation of slot.reservations) {
+        if (!isRecord(reservation) || typeof reservation.id !== "string") {
+          continue;
+        }
+        reservation.contact_postal_code =
+          postalCodes.get(reservation.id) ?? null;
+      }
+    }
+  }
+  return dayView;
+}
+
+function csvCell(value: unknown) {
+  const text = value === null || value === undefined ? "" : String(value);
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
 function bearerToken(request: Request) {
   const authorization = request.headers.get("Authorization") ?? "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
@@ -257,14 +290,66 @@ Deno.serve(async (request) => {
     if (!validDate(date)) {
       return jsonResponse({ error: "Date must use YYYY-MM-DD." }, 400, origin);
     }
-    const { data, error } = await supabase.rpc("get_admin_day_view", {
-      requested_date: date,
-    });
+    const [dayViewResult, postalCodeResult] = await Promise.all([
+      supabase.rpc("get_admin_day_view", { requested_date: date }),
+      supabase.rpc("get_admin_contact_postal_codes", {
+        requested_date: date,
+      }),
+    ]);
+    if (dayViewResult.error || postalCodeResult.error) {
+      const error = dayViewResult.error ?? postalCodeResult.error;
+      console.error("Admin day view failed", { code: error?.code });
+      return rpcErrorResponse(error?.message ?? "", origin);
+    }
+    return jsonResponse(
+      addContactPostalCodes(
+        dayViewResult.data,
+        postalCodeResult.data ?? [],
+      ),
+      200,
+      origin,
+    );
+  }
+
+  if (request.method === "GET" && route === "travel-report.csv") {
+    const { data, error } = await supabase.rpc("get_admin_travel_zip_report");
     if (error) {
-      console.error("Admin day view failed", { code: error.code });
+      console.error("Admin travel ZIP report failed", { code: error.code });
       return rpcErrorResponse(error.message, origin);
     }
-    return jsonResponse(data, 200, origin);
+    const columns = [
+      "reservation_date",
+      "home_zip",
+      "experience",
+      "tier_type",
+      "adults",
+      "children",
+      "total_guests",
+      "vehicle_type",
+    ];
+    const lines = [columns.map(csvCell).join(",")];
+    for (const row of data ?? []) {
+      lines.push([
+        row.reservation_date,
+        row.contact_postal_code,
+        row.experience,
+        row.tier_type,
+        row.adult_count,
+        row.child_count,
+        row.total_guests,
+        row.vehicle_type,
+      ].map(csvCell).join(","));
+    }
+    const headers = new Headers(corsHeaders(origin));
+    headers.set("Content-Type", "text/csv; charset=utf-8");
+    headers.set(
+      "Content-Disposition",
+      'attachment; filename="the-barrens-travel-zip-report.csv"',
+    );
+    return new Response(`${lines.join("\r\n")}\r\n`, {
+      status: 200,
+      headers,
+    });
   }
 
   if (request.method === "GET" && route === "open-slots") {

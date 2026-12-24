@@ -1,0 +1,98 @@
+:root {
+    --ink: #1d261f;
+    --paper: #fff;
+    --cream: #f3efe8;
+    --gold: #e3a044;
+    --brick: #8b3028;
+    --success: #2f7d32;
+    --border: #d9d0bf;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.manage-shell {
+    width: min(720px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 48px 0 72px;
+}
+
+.brand {
+    display: inline-block;
+    margin-bottom: 24px;
+    color: var(--ink);
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-decoration: none;
+}
+
+.manage-card {
+    padding: clamp(24px, 6vw, 48px);
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-top: 6px solid var(--gold);
+    box-shadow: 0 14px 36px rgba(29, 38, 31, 0.1);
+}
+
+.eyebrow {
+    color: var(--success);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+}
+
+h1 { margin: 8px 0 24px; font-size: clamp(32px, 7vw, 48px); }
+h2 { margin-top: 0; }
+
+.message {
+    padding: 12px 14px;
+    border-left: 4px solid #8f9491;
+    background: #f6f4ee;
+}
+
+.message.is-error { border-left-color: var(--brick); color: var(--brick); }
+.message.is-success { border-left-color: var(--success); color: #245f27; }
+
+dl { margin: 24px 0; }
+dl div {
+    display: grid;
+    grid-template-columns: minmax(110px, 0.7fr) 1.3fr;
+    gap: 16px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--border);
+}
+dt { color: #687b6e; }
+dd { margin: 0; font-weight: 700; text-align: right; }
+
+.refund-panel {
+    margin-top: 30px;
+    padding: 22px;
+    background: #f7f4ec;
+    border: 1px solid var(--border);
+}
+
+label { display: grid; gap: 8px; margin: 20px 0; font-weight: 700; }
+select, button { min-height: 48px; padding: 12px; font: inherit; }
+select { background: white; border: 1px solid var(--border); }
+button {
+    width: 100%;
+    background: var(--brick);
+    border: 0;
+    color: white;
+    cursor: pointer;
+    font-weight: 800;
+}
+button:disabled { background: #b7bab8; cursor: default; }
+.help { margin: 24px 0 0; color: #687b6e; line-height: 1.5; }
+.help a { color: var(--ink); }
+
+@media (max-width: 520px) {
+    dl div { grid-template-columns: 1fr; gap: 5px; }
+    dd { text-align: left; }
+}

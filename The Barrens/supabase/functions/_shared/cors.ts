@@ -33,7 +33,7 @@ export function isAllowedOrigin(origin: string | null) {
 export function corsHeaders(origin: string | null, methods: string) {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      "authorization, content-type, accept, x-request-id",
+      "authorization, content-type, accept, x-request-id, x-reservation-token",
     "Access-Control-Allow-Methods": methods,
     "Access-Control-Max-Age": "600",
     "Cache-Control": "no-store",

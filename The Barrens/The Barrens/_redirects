@@ -1,2 +1,3 @@
-/reservations    /reservations.html    200
-/admin           /admin/index.html     200
+/reservations       /reservations.html          200
+/farm-office        /farm-office/index.html     200
+/manage-reservation /manage-reservation.html    200
