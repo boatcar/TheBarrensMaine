@@ -6916,6 +6916,7 @@ h1,
 
 .home-field-pass-benefits {
     grid-area: benefits;
+    counter-reset: field-pass-benefit;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -6923,7 +6924,8 @@ h1,
 
 .home-field-pass-benefits li {
     position: relative;
-    padding: 8px 0 8px 18px;
+    counter-increment: field-pass-benefit;
+    padding: 8px 0 8px 36px;
     border-bottom: 1px solid rgba(29, 38, 31, 0.14);
     font-family: var(--font-heading);
     font-size: 12px;
@@ -6933,11 +6935,14 @@ h1,
 }
 
 .home-field-pass-benefits li::before {
-    content: "✓";
+    content: "0" counter(field-pass-benefit);
     position: absolute;
     left: 0;
-    color: var(--barrens-success-green);
-    font-weight: 700;
+    color: var(--barrens-brick);
+    font-family: var(--font-heading);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
 }
 
 .home-visit-grid .home-field-pass-note {
