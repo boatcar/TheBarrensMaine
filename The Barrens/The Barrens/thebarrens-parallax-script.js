@@ -2249,7 +2249,7 @@ https://templatemo.com/tm-612-parallax-starter
                 return Promise.resolve();
             }
 
-            availabilityMessage.textContent = 'Loading open field windows...';
+            availabilityMessage.textContent = 'Loading open field windows...'; availabilityMessage.classList.remove('is-error');
             availabilityRetry.hidden = true;
             return fetch(reservationApi, { headers: { Accept: 'application/json' } })
                 .then(function (response) {
@@ -2287,7 +2287,7 @@ https://templatemo.com/tm-612-parallax-starter
                     if (useLocalPreviewAvailability()) {
                         return;
                     }
-                    availabilityMessage.textContent = 'Open times could not be loaded. Please try again.';
+                    availabilityMessage.textContent = 'Open times could not be loaded. Please try again.'; availabilityMessage.classList.add('is-error');
                     availabilityRetry.hidden = false;
                     renderBookingCalendar();
                 });
