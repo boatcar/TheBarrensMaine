@@ -96,7 +96,7 @@ async function sendEmail(
         throw error ?? new Error("Reservation management token was not stored.");
       }
       reservation.manage_url =
-        `${config.siteUrl}/manage-reservation.html#token=${
+        `${config.siteUrl}/manage?token=${
           encodeURIComponent(token)
         }`;
     }

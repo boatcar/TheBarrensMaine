@@ -14,4 +14,13 @@ window.THE_BARRENS_SQUARE = {
 };
 window.THE_BARRENS_TURNSTILE = {
 	siteKey: '0x4AAAAAAG0rL5djAfsd0Wv8'
+};window.THE_BARRENS_MANAGE_API = {
+	status: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/reservation-manage-status',
+	recover: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/resend-manage-link',
+	initiateTransfer: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/initiate-transfer',
+	cancelTransfer: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/cancel-transfer',
+	claimTransfer: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/claim-transfer',
+	offerToWaitlist: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/offer-to-waitlist',
+	withdrawOffer: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/withdraw-waitlist-offer',
+	refund: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/reservation-management'
 };

@@ -1,3 +1,5 @@
 # Keep the protected Farm Office app available at its existing URL and /admin.
 /admin /farm-office/index.html 200
 /admin/ /farm-office/index.html 200
+/manage /manage-reservation.html 200
+/manage/ /manage-reservation.html 200

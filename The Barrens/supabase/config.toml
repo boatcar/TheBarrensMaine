@@ -36,3 +36,24 @@ verify_jwt = false
 
 [functions.unsubscribe-upick-alerts]
 verify_jwt = false
+[functions.reservation-manage-status]
+verify_jwt = false
+
+[functions.resend-manage-link]
+verify_jwt = false
+
+[functions.initiate-transfer]
+verify_jwt = false
+
+[functions.cancel-transfer]
+verify_jwt = false
+
+[functions.claim-transfer]
+verify_jwt = false
+
+[functions.offer-to-waitlist]
+verify_jwt = false
+
+[functions.withdraw-waitlist-offer]
+verify_jwt = false
+

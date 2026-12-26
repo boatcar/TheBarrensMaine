@@ -186,6 +186,13 @@ function publicError(message: string) {
   ) {
     return { status: 404, error: "Reservation link is invalid or expired." };
   }
+  if (message.includes("PRIVATE_PASS_FINAL_SALE")) {
+    return {
+      status: 409,
+      error:
+        "Private Barrens Passes are final sale. You can transfer your pass or offer it to the waitlist instead.",
+    };
+  }
   if (message.includes("RESERVATION_NOT_REFUNDABLE")) {
     return {
       status: 409,

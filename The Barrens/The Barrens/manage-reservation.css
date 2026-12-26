@@ -82,13 +82,38 @@ select, button { min-height: 48px; padding: 12px; font: inherit; }
 select { background: white; border: 1px solid var(--border); }
 button {
     width: 100%;
-    background: var(--brick);
+    background: var(--ink);
     border: 0;
     color: white;
     cursor: pointer;
     font-weight: 800;
 }
 button:disabled { background: #b7bab8; cursor: default; }
+input[type="text"], input[type="email"], input[type="tel"] {
+    min-height: 48px;
+    padding: 12px;
+    font: inherit;
+    border: 1px solid var(--border);
+    background: white;
+}
+button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--ink); margin-top: 10px; }
+button + button { margin-top: 10px; }
+label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+label.check input { margin-top: 4px; }
+.badge {
+    display: inline-block;
+    padding: 6px 12px;
+    background: #eee9dc;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.badge.is-ok { background: var(--success); color: white; }
+.badge.is-offered { background: var(--gold); color: var(--ink); }
+.turnstile-slot { margin: 16px 0; }
+dialog { max-width: 440px; border: 1px solid var(--border); padding: 28px; }
+dialog::backdrop { background: rgba(29, 38, 31, 0.55); }
 .help { margin: 24px 0 0; color: #687b6e; line-height: 1.5; }
 .help a { color: var(--ink); }
 

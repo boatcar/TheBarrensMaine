@@ -725,6 +725,18 @@
     }
     card.appendChild(details);
 
+    if (reservation.transfer_status === "completed" && reservation.original_buyer_name) {
+      details.appendChild(element(
+        "span",
+        "",
+        "Transferred from " + reservation.original_buyer_name +
+          (reservation.original_buyer_email ? " (" + reservation.original_buyer_email + ")" : ""),
+      ));
+    }
+    if (reservation.refund_status && reservation.refund_status !== "none") {
+      details.appendChild(element("span", "", "Refund: " + reservation.refund_status.replace(/_/g, " ")));
+    }
+
     var statuses = element("div", "guest-details");
     statuses.appendChild(badge(reservation.status, reservation.status));
     statuses.appendChild(badge(

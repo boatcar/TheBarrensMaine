@@ -412,3 +412,9 @@ VALUES
     ('2027-08-02 06:20:00-04', '2027-08-02 06:00:00-04', 'standard', true),
     ('2027-08-02 06:30:00-04', '2027-08-02 06:00:00-04', 'standard', true);
 ```
+## Manage My Pass (self-serve transfer, waitlist offer, refunds)
+
+- Migration: `add_self_serve_manage_pass.sql` (applied to production). Lifecycle test: `verify_self_serve_manage_pass.sql` (run after the migration inside a rolled-back transaction; `MANAGE_PASS_VERIFY_OK` means pass).
+- Guest page: `/manage?token=` (manage), `/manage?claim=` (recipient claim), `/manage` (lost-link recovery).
+- Functions: `reservation-manage-status`, `resend-manage-link`, `initiate-transfer`, `cancel-transfer`, `claim-transfer`, `offer-to-waitlist`, `withdraw-waitlist-offer`. Shared code in `functions/_shared/manage-pass.ts`.
+- Rules: transfers close 24h before the wave (`app_private.transfer_cutoff_hours()`); Standard passes keep a 72h self-refund; Private passes are final sale. A waitlist offer refunds the original buyer only after the replacement payment settles (refund worker runs in `square-webhook` and `reconcile-square-payments`; failures become `refund_status = 'manual_review'` with a staff email).
