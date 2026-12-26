@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+import { processReservationEmailOutbox } from "../_shared/reservation-email-outbox.ts";
 
 const SQUARE_API_VERSION = "2026-09-16";
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -7,6 +8,13 @@ const squareAccessToken = (Deno.env.get("SQUARE_ACCESS_TOKEN") ?? "").trim();
 const squareLocationId = (Deno.env.get("SQUARE_LOCATION_ID") ?? "").trim();
 const reconciliationSecret = (Deno.env.get("RECONCILIATION_SECRET") ?? "")
   .trim();
+const resendApiKey = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+const resendFromEmail = (Deno.env.get("RESEND_FROM_EMAIL") ?? "").trim();
+const siteUrl = (Deno.env.get("SITE_URL") ?? "").trim().replace(/\/+$/, "");
+const reservationManagementEnabled =
+  (Deno.env.get("RESERVATION_MANAGEMENT_ENABLED") ?? "").trim() === "true";
+const managementTokenSecret =
+  (Deno.env.get("RESERVATION_MANAGEMENT_TOKEN_SECRET") ?? "").trim();
 const squareEnvironment = (Deno.env.get("SQUARE_ENVIRONMENT") ?? "")
   .trim()
   .toLowerCase();
@@ -29,6 +37,20 @@ type SquarePayment = {
   amount_money?: { amount?: number; currency?: string };
   risk_evaluation?: { risk_level?: string };
   processing_fee?: Array<{ amount_money?: { amount?: number } }>;
+};
+
+type SquareRefund = {
+  id?: string;
+  payment_id?: string;
+  status?: string;
+  updated_at?: string;
+  amount_money?: { amount?: number; currency?: string };
+};
+
+type PendingRefund = {
+  reservation_id?: string;
+  payment_id?: string;
+  refund_id?: string;
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -64,6 +86,55 @@ async function listRecentPayments() {
     cursor = typeof result.cursor === "string" ? result.cursor : "";
   } while (cursor);
   return payments;
+}
+
+async function squareRequest(path: string) {
+  const response = await fetch(`${squareBaseUrl}${path}`, {
+    headers: {
+      "Authorization": `Bearer ${squareAccessToken}`,
+      "Square-Version": SQUARE_API_VERSION,
+    },
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(`Square request failed with ${response.status}`);
+  }
+  return result;
+}
+
+async function listRecentRefunds() {
+  const refunds: SquareRefund[] = [];
+  const beginTime = new Date(Date.now() - 30 * 24 * 60 * 60 * 1_000)
+    .toISOString();
+  let cursor = "";
+  do {
+    const url = new URL(`${squareBaseUrl}/v2/refunds`);
+    url.searchParams.set("location_id", squareLocationId);
+    url.searchParams.set("begin_time", beginTime);
+    url.searchParams.set("sort_order", "ASC");
+    url.searchParams.set("limit", "100");
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const response = await fetch(url, {
+      headers: {
+        "Authorization": `Bearer ${squareAccessToken}`,
+        "Square-Version": SQUARE_API_VERSION,
+      },
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(`Square list refunds failed with ${response.status}`);
+    }
+    refunds.push(...(Array.isArray(result.refunds) ? result.refunds : []));
+    cursor = typeof result.cursor === "string" ? result.cursor : "";
+  } while (cursor);
+  return refunds;
+}
+
+async function getRefund(refundId: string) {
+  const result = await squareRequest(
+    `/v2/refunds/${encodeURIComponent(refundId)}`,
+  );
+  return result.refund as SquareRefund | undefined;
 }
 
 async function reconcilePayment(payment: SquarePayment) {
@@ -102,6 +173,25 @@ async function reconcilePayment(payment: SquarePayment) {
   return data === true;
 }
 
+async function reconcileRefund(refund: SquareRefund) {
+  if (
+    !refund.id || !refund.payment_id || !refund.status || !refund.updated_at ||
+    !Number.isSafeInteger(refund.amount_money?.amount) ||
+    refund.amount_money?.currency !== "USD"
+  ) {
+    return false;
+  }
+  const { data, error } = await supabase.rpc("reconcile_square_refund", {
+    requested_payment_id: refund.payment_id,
+    requested_refund_id: refund.id,
+    requested_refund_status: refund.status,
+    requested_refund_amount: refund.amount_money.amount,
+    requested_updated_at: refund.updated_at,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
 Deno.serve(async (request) => {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Method not allowed." }, 405);
@@ -125,17 +215,55 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const [{ data: snapshot, error: snapshotError }, payments] = await Promise
-      .all([
+    const [
+      { data: snapshot, error: snapshotError },
+      { data: pendingRefundData, error: pendingRefundError },
+      payments,
+      recentRefunds,
+    ] = await Promise.all([
         supabase.rpc("get_reconciliation_snapshot"),
+        supabase.rpc("get_pending_square_refunds"),
         listRecentPayments(),
+        listRecentRefunds(),
       ]);
     if (snapshotError) throw snapshotError;
+    if (pendingRefundError) throw pendingRefundError;
 
     let reconciledCount = 0;
     for (const payment of payments) {
       if (await reconcilePayment(payment)) reconciledCount += 1;
     }
+
+    const refundById = new Map(
+      recentRefunds
+        .filter((refund) => refund.id)
+        .map((refund) => [refund.id!, refund]),
+    );
+    const pendingRefunds = Array.isArray(pendingRefundData)
+      ? pendingRefundData as PendingRefund[]
+      : [];
+    for (const pending of pendingRefunds) {
+      if (
+        pending.refund_id &&
+        !refundById.has(pending.refund_id)
+      ) {
+        const refund = await getRefund(pending.refund_id);
+        if (refund?.id) refundById.set(refund.id, refund);
+      }
+    }
+
+    let refundsReconciled = 0;
+    for (const refund of refundById.values()) {
+      if (await reconcileRefund(refund)) refundsReconciled += 1;
+    }
+
+    const emailResult = await processReservationEmailOutbox(supabase, {
+      resendApiKey,
+      resendFromEmail,
+      siteUrl,
+      reservationManagementEnabled,
+      managementTokenSecret,
+    });
 
     const paymentByReservation = new Map(
       payments
@@ -157,6 +285,10 @@ Deno.serve(async (request) => {
       requested_details: {
         payments_scanned: payments.length,
         payments_reconciled: reconciledCount,
+        refunds_scanned: refundById.size,
+        refunds_reconciled: refundsReconciled,
+        emails_sent: emailResult.sent,
+        email_failures: emailResult.failed,
         reservations_scanned: reservations.length,
       },
     });
@@ -165,6 +297,9 @@ Deno.serve(async (request) => {
       status: "completed",
       discrepancies,
       payments_scanned: payments.length,
+      refunds_scanned: refundById.size,
+      emails_sent: emailResult.sent,
+      email_failures: emailResult.failed,
     }, 200);
   } catch (error) {
     console.error("Daily Square reconciliation failed", error);

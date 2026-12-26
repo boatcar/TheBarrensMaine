@@ -779,6 +779,90 @@ https://templatemo.com/tm-612-parallax-starter
         });
     }
 
+    // --- Private Pass presale counter ---
+    var presaleCounters = document.querySelectorAll('[data-presale-counter]');
+
+    function renderPresaleCounters(data) {
+        var limit = data && Number(data.privatePresaleLimit);
+        var claimed = data && Number(data.privatePresaleClaimed);
+        var isValid = Number.isInteger(limit) && limit > 0
+            && Number.isInteger(claimed) && claimed >= 0;
+        var reduceMotion = window.matchMedia
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        presaleCounters.forEach(function (counter) {
+            window.clearInterval(counter.presaleTimer);
+            counter.hidden = !isValid;
+            if (!isValid) {
+                return;
+            }
+            var remaining = limit - Math.min(claimed, limit);
+            counter.classList.toggle('is-sold-out', remaining === 0);
+            counter.setAttribute('role', 'img');
+            counter.setAttribute('aria-label', remaining + ' of ' + limit + ' Barrens Private Passes left');
+            counter.textContent = '';
+
+            var top = document.createElement('span');
+            top.className = 'presale-counter-top';
+            top.setAttribute('aria-hidden', 'true');
+            var brand = document.createElement('span');
+            brand.className = 'presale-counter-label';
+            brand.textContent = 'Barrens';
+            var number = document.createElement('span');
+            number.className = 'presale-counter-number';
+            number.textContent = String(limit);
+            top.append(brand, number);
+
+            var caption = document.createElement('span');
+            caption.className = 'presale-counter-label';
+            caption.setAttribute('aria-hidden', 'true');
+            caption.textContent = 'Private Passes Left';
+            counter.append(top, caption);
+
+            function countDown() {
+                var shown = limit;
+                var steps = limit - remaining;
+                if (reduceMotion || steps === 0) {
+                    number.textContent = String(remaining);
+                    return;
+                }
+                counter.presaleTimer = window.setInterval(function () {
+                    shown -= 1;
+                    number.textContent = String(shown);
+                    if (shown <= remaining) {
+                        window.clearInterval(counter.presaleTimer);
+                    }
+                }, Math.min(110, 1600 / steps));
+            }
+
+            if (!reduceMotion && 'IntersectionObserver' in window) {
+                var observer = new IntersectionObserver(function (entries) {
+                    if (entries[0].isIntersecting) {
+                        observer.disconnect();
+                        countDown();
+                    }
+                }, { threshold: 0.6 });
+                observer.observe(counter);
+            } else {
+                countDown();
+            }
+        });
+    }
+
+    var isLocalPreviewHost = window.location.hostname === 'localhost'
+        || window.location.hostname === '127.0.0.1';
+    if (presaleCounters.length && !document.getElementById('upickBookingForm')) {
+        if (window.THE_BARRENS_LOCAL_PREVIEW && isLocalPreviewHost) {
+            renderPresaleCounters({ privatePresaleLimit: 20, privatePresaleClaimed: 1 });
+        } else if (window.THE_BARRENS_RESERVATION_API) {
+            fetch(window.THE_BARRENS_RESERVATION_API, { headers: { Accept: 'application/json' } })
+                .then(function (response) {
+                    return response.ok ? response.json() : null;
+                })
+                .then(renderPresaleCounters)
+                .catch(function () {});
+        }
+    }
+
     // --- U Pick reservations ---
     var bookingForm = document.getElementById('upickBookingForm');
     if (bookingForm) {
@@ -800,6 +884,7 @@ https://templatemo.com/tm-612-parallax-starter
         };
         var validationAttempted = false;
         var reservationApi = window.THE_BARRENS_RESERVATION_API || '';
+        var waitlistApi = window.THE_BARRENS_WAITLIST_API || '';
         var squareConfig = window.THE_BARRENS_SQUARE || {};
         var turnstileConfig = window.THE_BARRENS_TURNSTILE || {};
         var formRenderedAt = Date.now();
@@ -817,6 +902,7 @@ https://templatemo.com/tm-612-parallax-starter
         var turnstileInitialization = null;
         var turnstileWidgetId = null;
         var turnstileToken = '';
+        var activeWaitlist = null;
         var calendarDays = document.getElementById('bookingCalendarDays');
         var availabilityMessage = document.getElementById('bookingAvailabilityMessage');
         var availabilityRetry = document.getElementById('bookingAvailabilityRetry');
@@ -841,6 +927,9 @@ https://templatemo.com/tm-612-parallax-starter
         var reviewParty = document.getElementById('bookingReviewParty');
         var reviewTotal = document.getElementById('bookingReviewTotal');
         var previewSubmit = document.getElementById('bookingPreviewSubmit');
+        var privateTerms = document.getElementById('bookingPrivateTerms');
+        var privateTermsCheck = document.getElementById('bookingPrivateTermsCheck');
+        var privateTermsMessage = document.getElementById('bookingPrivateTermsMessage');
         var previewMessage = document.getElementById('bookingPreviewMessage');
         var customerName = document.getElementById('bookingName');
         var customerNameMessage = document.getElementById('bookingNameMessage');
@@ -944,6 +1033,20 @@ https://templatemo.com/tm-612-parallax-starter
                 hour: 'numeric',
                 timeZone: 'America/New_York'
             });
+        }
+
+        function formatWaveTimeValue(dateValue) {
+            var parts = new Intl.DateTimeFormat('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
+                timeZone: 'America/New_York'
+            }).formatToParts(new Date(dateValue));
+            var values = {};
+            parts.forEach(function (part) {
+                values[part.type] = part.value;
+            });
+            return values.hour + ':' + values.minute;
         }
 
         function loadExternalScript(source) {
@@ -1296,7 +1399,8 @@ https://templatemo.com/tm-612-parallax-starter
                 && squareCardFieldValidity.expirationDate
                 && squareCardFieldValidity.cvv
                 && squareCardFieldValidity.postalCode
-                && turnstileToken)
+                && turnstileToken
+                && (bookingState.type !== 'private' || privateTermsCheck.checked))
                 && !bookingState.completed
                 && bookingState.adults + bookingState.children <= getGuestLimit();
         }
@@ -1413,6 +1517,11 @@ https://templatemo.com/tm-612-parallax-starter
             customerEmail.setAttribute('aria-invalid', (emailIsMissing || emailIsInvalid) ? 'true' : 'false');
             contactPostalCode.setAttribute('aria-invalid', postalCodeIsInvalid ? 'true' : 'false');
             cardholderName.setAttribute('aria-invalid', cardholderNameIsMissing ? 'true' : 'false');
+            var isPrivateBooking = bookingState.type === 'private';
+            privateTerms.hidden = !isPrivateBooking;
+            document.querySelector('.booking-payment-policy').hidden = isPrivateBooking;
+            if (!isPrivateBooking) privateTermsCheck.checked = false;
+            privateTermsMessage.hidden = !(isPrivateBooking && validationAttempted && !privateTermsCheck.checked);
             var bookingIsReady = isBookingReady();
             previewSubmit.classList.toggle('is-ready', bookingIsReady);
             previewSubmit.disabled = bookingState.submitting || bookingState.completed;
@@ -1437,6 +1546,7 @@ https://templatemo.com/tm-612-parallax-starter
             if (!cardholderName.value.trim()) missing.push('enter the name shown on the card');
             if (!squareCard || !squarePayments) missing.push('wait for the secure card form');
             if (!turnstileToken) missing.push('complete the security check');
+            if (bookingState.type === 'private' && !privateTermsCheck.checked) missing.push('confirm the Private Barrens Pass terms');
             return missing.length
                 ? 'Please complete the highlighted fields and required selections above.'
                 : 'Please complete the secure card details.';
@@ -1448,7 +1558,195 @@ https://templatemo.com/tm-612-parallax-starter
             });
         }
 
+        function resetWaitlistTurnstile() {
+            if (!activeWaitlist) return;
+            activeWaitlist.turnstileToken = '';
+            if (window.turnstile && activeWaitlist.widgetId !== null) {
+                window.turnstile.reset(activeWaitlist.widgetId);
+            }
+        }
+
+        function removeWaitlistTurnstile() {
+            if (
+                activeWaitlist &&
+                window.turnstile &&
+                activeWaitlist.widgetId !== null
+            ) {
+                window.turnstile.remove(activeWaitlist.widgetId);
+                activeWaitlist.widgetId = null;
+                activeWaitlist.turnstileToken = '';
+            }
+        }
+
+        function initializeWaitlistTurnstile(container, message) {
+            if (!activeWaitlist || activeWaitlist.widgetId !== null) return;
+            if (!turnstileConfig.siteKey) {
+                message.textContent = 'Secure bot verification is not configured yet.';
+                message.classList.add('is-error');
+                return;
+            }
+            loadExternalScript(
+                'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+            ).then(function () {
+                if (!activeWaitlist || !container.isConnected) return;
+                activeWaitlist.widgetId = window.turnstile.render(container, {
+                    sitekey: turnstileConfig.siteKey,
+                    action: 'reservation_waitlist',
+                    callback: function (token) {
+                        if (activeWaitlist) activeWaitlist.turnstileToken = token;
+                    },
+                    'expired-callback': function () {
+                        if (activeWaitlist) activeWaitlist.turnstileToken = '';
+                    },
+                    'error-callback': function () {
+                        if (activeWaitlist) activeWaitlist.turnstileToken = '';
+                        message.textContent = 'Bot verification could not be loaded.';
+                        message.classList.add('is-error');
+                    }
+                });
+            }).catch(function (error) {
+                message.textContent = 'Bot verification could not be loaded.';
+                message.classList.add('is-error');
+                console.error('Waitlist Turnstile failed to load', error);
+            });
+        }
+
+        function createWaitlistForm(waveStartsAt, passType) {
+            var form = document.createElement('form');
+            var heading = document.createElement('strong');
+            var fields = document.createElement('div');
+            var nameLabel = document.createElement('label');
+            var nameInput = document.createElement('input');
+            var emailLabel = document.createElement('label');
+            var emailInput = document.createElement('input');
+            var websiteInput = document.createElement('input');
+            var turnstile = document.createElement('div');
+            var message = document.createElement('p');
+            var actions = document.createElement('div');
+            var cancel = document.createElement('button');
+            var submit = document.createElement('button');
+
+            form.className = 'booking-waitlist-form';
+            heading.textContent = 'Join the ' + formatWaveTime(waveStartsAt) + ' waitlist';
+            fields.className = 'booking-waitlist-fields';
+            nameLabel.textContent = 'Name';
+            nameInput.type = 'text';
+            nameInput.name = 'name';
+            nameInput.autocomplete = 'name';
+            nameInput.maxLength = 120;
+            nameInput.required = true;
+            nameInput.value = customerName.value.trim();
+            nameLabel.appendChild(nameInput);
+            emailLabel.textContent = 'Email';
+            emailInput.type = 'email';
+            emailInput.name = 'email';
+            emailInput.autocomplete = 'email';
+            emailInput.maxLength = 254;
+            emailInput.required = true;
+            emailInput.value = customerEmail.value.trim();
+            emailLabel.appendChild(emailInput);
+            websiteInput.type = 'text';
+            websiteInput.name = 'website_url';
+            websiteInput.tabIndex = -1;
+            websiteInput.autocomplete = 'off';
+            websiteInput.className = 'booking-waitlist-honeypot';
+            websiteInput.setAttribute('aria-hidden', 'true');
+            fields.appendChild(nameLabel);
+            fields.appendChild(emailLabel);
+            turnstile.className = 'booking-waitlist-turnstile';
+            message.className = 'booking-waitlist-message';
+            message.setAttribute('role', 'status');
+            message.setAttribute('aria-live', 'polite');
+            actions.className = 'booking-waitlist-actions';
+            cancel.type = 'button';
+            cancel.className = 'booking-waitlist-cancel';
+            cancel.textContent = 'Cancel';
+            submit.type = 'submit';
+            submit.className = 'booking-waitlist-submit';
+            submit.textContent = 'Join Waitlist';
+            actions.appendChild(cancel);
+            actions.appendChild(submit);
+            form.appendChild(heading);
+            form.appendChild(fields);
+            form.appendChild(websiteInput);
+            form.appendChild(turnstile);
+            form.appendChild(message);
+            form.appendChild(actions);
+
+            cancel.addEventListener('click', function () {
+                removeWaitlistTurnstile();
+                activeWaitlist = null;
+                renderBookingTimes();
+            });
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                if (!activeWaitlist || activeWaitlist.submitting) return;
+                message.classList.remove('is-error');
+                if (!activeWaitlist.turnstileToken) {
+                    message.textContent = 'Complete the security check first.';
+                    message.classList.add('is-error');
+                    return;
+                }
+                if (!waitlistApi) {
+                    message.textContent = 'Waitlist signup is not configured yet.';
+                    message.classList.add('is-error');
+                    return;
+                }
+                activeWaitlist.submitting = true;
+                submit.disabled = true;
+                cancel.disabled = true;
+                submit.textContent = 'Joining...';
+                message.textContent = '';
+                fetch(waitlistApi, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: nameInput.value,
+                        email: emailInput.value,
+                        pass_type: passType,
+                        target_date: bookingState.day,
+                        wave_time: formatWaveTimeValue(waveStartsAt),
+                        wave_starts_at: waveStartsAt,
+                        turnstile_token: activeWaitlist.turnstileToken,
+                        website_url: websiteInput.value,
+                        form_rendered_at: activeWaitlist.formRenderedAt,
+                        submission_id: crypto.randomUUID()
+                    })
+                }).then(function (response) {
+                    return response.json().catch(function () {
+                        return {};
+                    }).then(function (payload) {
+                        if (!response.ok) {
+                            throw new Error(payload.error || 'Waitlist signup failed.');
+                        }
+                        return payload;
+                    });
+                }).then(function (payload) {
+                    message.textContent = payload.message ||
+                        'You’re on the waitlist. We’ll email if this window opens.';
+                    form.classList.add('is-complete');
+                    fields.hidden = true;
+                    turnstile.hidden = true;
+                    actions.hidden = true;
+                }).catch(function (error) {
+                    message.textContent = error.message;
+                    message.classList.add('is-error');
+                }).finally(function () {
+                    if (!activeWaitlist) return;
+                    resetWaitlistTurnstile();
+                    activeWaitlist.submitting = false;
+                    submit.disabled = false;
+                    cancel.disabled = false;
+                    submit.textContent = 'Join Waitlist';
+                });
+            });
+
+            initializeWaitlistTurnstile(turnstile, message);
+            return form;
+        }
+
         function renderBookingTimes() {
+            removeWaitlistTurnstile();
             var slots = getVisibleSlots().filter(function (slot) {
                 return getSlotDay(slot) === bookingState.day;
             });
@@ -1509,6 +1807,13 @@ https://templatemo.com/tm-612-parallax-starter
                 var isPrivateBooked = privateBookedWaveKeys.has(waveStartsAt);
                 var isStandardBooked = bookingState.type === 'private'
                     && standardBookedWaveKeys.has(waveStartsAt);
+                var hasOpenStandardSlot = waveSlots.some(function (slot) {
+                    return slot.experience === 'standard';
+                });
+                var isSoldOut = bookingState.type === 'private'
+                    ? (isPrivateBooked || isStandardBooked)
+                    : (isPrivateBooked ||
+                        (standardBookedWaveKeys.has(waveStartsAt) && !hasOpenStandardSlot));
                 var waveLabel = formatWaveTime(waveStartsAt);
                 var wave = document.createElement('div');
                 var waveHeading = document.createElement('div');
@@ -1528,9 +1833,6 @@ https://templatemo.com/tm-612-parallax-starter
                             + (isPrivateBooked ? ', Private Barrens Pass booked' : '')
                             + (isStandardBooked ? ', standard reservations booked' : '')
                 );
-                if (isPrivateBooked || isStandardBooked) {
-                    wave.setAttribute('aria-disabled', 'true');
-                }
                 waveHeading.className = 'booking-time-wave-heading';
                 waveTime.textContent = waveLabel;
                 waveNote.textContent = isPrivateBooked
@@ -1601,6 +1903,31 @@ https://templatemo.com/tm-612-parallax-starter
                         waveOptions.appendChild(timeButton);
                     });
                 }
+                if (isSoldOut) {
+                    var waitlistKey = bookingState.type + ':' + waveStartsAt;
+                    if (activeWaitlist && activeWaitlist.key === waitlistKey) {
+                        waveOptions.appendChild(createWaitlistForm(
+                            waveStartsAt,
+                            bookingState.type
+                        ));
+                    } else {
+                        var waitlistButton = document.createElement('button');
+                        waitlistButton.type = 'button';
+                        waitlistButton.className = 'booking-waitlist-open';
+                        waitlistButton.textContent = 'Join Waitlist';
+                        waitlistButton.addEventListener('click', function () {
+                            activeWaitlist = {
+                                key: waitlistKey,
+                                formRenderedAt: Date.now(),
+                                turnstileToken: '',
+                                widgetId: null,
+                                submitting: false
+                            };
+                            renderBookingTimes();
+                        });
+                        waveOptions.appendChild(waitlistButton);
+                    }
+                }
                 wave.appendChild(waveOptions);
                 if (waveLabel === '6 PM' && !isPrivateBooked) {
                     sunsetSafety = document.createElement('p');
@@ -1628,6 +1955,13 @@ https://templatemo.com/tm-612-parallax-starter
 
         function renderBookingCalendar() {
             var visibleDays = new Set(getVisibleSlots().map(getSlotDay));
+            bookingState.privateBookedWaves.forEach(function (waveStartsAt) {
+                visibleDays.add(getSlotDay({ starts_at: waveStartsAt }));
+            });
+            bookingState.standardBookedWaves.forEach(function (waveStartsAt) {
+                visibleDays.add(getSlotDay({ starts_at: waveStartsAt }));
+            });
+            var openDays = new Set(getVisibleSlots().map(getSlotDay));
             calendarDays.innerHTML = '';
 
             for (var day = 1; day <= 31; day += 1) {
@@ -1645,12 +1979,169 @@ https://templatemo.com/tm-612-parallax-starter
             (function (bookingDayKey, bookingDayButton) {
                 bookingDayButton.addEventListener('click', function () {
                     selectBookingDay(bookingDayKey, bookingDayButton);
+                    if (visibleDays.has(bookingDayKey) && !openDays.has(bookingDayKey)) {
+                        openUpickAlerts(bookingState.type, bookingDayKey);
+                    }
                 });
             }(dayKey, dateButton));
 
             calendarDays.appendChild(dateButton);
             }
         }
+
+        var alertsApi = window.THE_BARRENS_UPICK_ALERTS_API || '';
+        var alertsDialog = document.getElementById('upickAlertsDialog');
+        var alertsState = { date: null, widgetId: null, token: '' };
+
+        function formatAlertTagDate(isoDate) {
+            return new Date(isoDate + 'T12:00:00-04:00').toLocaleDateString('en-US', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+                timeZone: 'America/New_York'
+            });
+        }
+
+        function renderAlertsTag() {
+            var tag = document.getElementById('upickAlertsTag');
+            tag.textContent = '';
+            if (!alertsState.date) {
+                tag.textContent = 'Any available date';
+                return;
+            }
+            var label = document.createElement('span');
+            var remove = document.createElement('button');
+            label.textContent = 'Date: ' + formatAlertTagDate(alertsState.date);
+            remove.type = 'button';
+            remove.className = 'upick-alerts-tag-remove';
+            remove.setAttribute('aria-label', 'Remove date, alert for any available date');
+            remove.innerHTML = '&times;';
+            remove.addEventListener('click', function () {
+                alertsState.date = null;
+                renderAlertsTag();
+            });
+            tag.appendChild(label);
+            tag.appendChild(remove);
+        }
+
+        function resetAlertsTurnstile() {
+            alertsState.token = '';
+            if (window.turnstile && alertsState.widgetId !== null) {
+                window.turnstile.reset(alertsState.widgetId);
+            }
+        }
+
+        function openUpickAlerts(passType, isoDate) {
+            if (!alertsDialog || typeof alertsDialog.showModal !== 'function') return;
+            var status = document.getElementById('upickAlertsStatus');
+            var container = document.getElementById('upickAlertsTurnstile');
+            var submit = document.getElementById('upickAlertsSubmit');
+            alertsState.date = isoDate || null;
+            document.getElementById('upickAlertsType').value = passType === 'private' ? 'private' : 'standard';
+            status.textContent = '';
+            status.classList.remove('is-error', 'is-success');
+            submit.disabled = false;
+            renderAlertsTag();
+            if (!alertsDialog.open) alertsDialog.showModal();
+            if (alertsState.widgetId !== null) {
+                resetAlertsTurnstile();
+                return;
+            }
+            if (!turnstileConfig.siteKey) {
+                status.textContent = 'Secure bot verification is not configured yet.';
+                status.classList.add('is-error');
+                return;
+            }
+            loadExternalScript(
+                'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+            ).then(function () {
+                if (alertsState.widgetId !== null) return;
+                alertsState.widgetId = window.turnstile.render(container, {
+                    sitekey: turnstileConfig.siteKey,
+                    action: 'upick_alerts',
+                    callback: function (token) { alertsState.token = token; },
+                    'expired-callback': function () { alertsState.token = ''; },
+                    'error-callback': function () {
+                        alertsState.token = '';
+                        status.textContent = 'Bot verification could not be loaded.';
+                        status.classList.add('is-error');
+                    }
+                });
+            }).catch(function (error) {
+                status.textContent = 'Bot verification could not be loaded.';
+                status.classList.add('is-error');
+                console.error('Alerts Turnstile failed to load', error);
+            });
+        }
+
+        function initializeUpickAlerts() {
+            if (!alertsDialog) return;
+            var form = document.getElementById('upickAlertsForm');
+            var status = document.getElementById('upickAlertsStatus');
+            var submit = document.getElementById('upickAlertsSubmit');
+            var email = document.getElementById('upickAlertsEmail');
+
+            document.getElementById('upickAlertsOpen').addEventListener('click', function () {
+                openUpickAlerts(bookingState.type, null);
+            });
+            document.getElementById('upickAlertsClose').addEventListener('click', function () {
+                alertsDialog.close();
+            });
+            alertsDialog.addEventListener('click', function (event) {
+                if (event.target === alertsDialog) alertsDialog.close();
+            });
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                status.classList.remove('is-error', 'is-success');
+                var address = email.value.trim();
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+                    status.textContent = 'Please enter a valid email address.';
+                    status.classList.add('is-error');
+                    email.focus();
+                    return;
+                }
+                if (!alertsState.token) {
+                    status.textContent = 'Please complete the bot verification.';
+                    status.classList.add('is-error');
+                    return;
+                }
+                if (!alertsApi) {
+                    status.textContent = 'Waitlist alerts are not available right now.';
+                    status.classList.add('is-error');
+                    return;
+                }
+                submit.disabled = true;
+                status.textContent = 'Saving…';
+                fetch(alertsApi, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: address,
+                        pass_type: document.getElementById('upickAlertsType').value,
+                        preferred_date: alertsState.date,
+                        turnstile_token: alertsState.token,
+                        website_url: document.getElementById('upickAlertsWebsite').value
+                    })
+                }).then(function (response) {
+                    return response.json().catch(function () { return {}; }).then(function (data) {
+                        if (!response.ok) throw new Error(data.error || 'Could not join the waitlist.');
+                        status.textContent = data.message || "You're on the list.";
+                        status.classList.add('is-success');
+                        form.reset();
+                        alertsState.token = '';
+                    });
+                }).catch(function (error) {
+                    status.textContent = error.message;
+                    status.classList.add('is-error');
+                    submit.disabled = false;
+                    resetAlertsTurnstile();
+                });
+            });
+        }
+
+        initializeUpickAlerts();
 
         function getLocalPreviewPrivateBookedWaves() {
             return [
@@ -1706,6 +2197,7 @@ https://templatemo.com/tm-612-parallax-starter
                 '2027-08-03T09:00:00-04:00'
             ];
             bookingState.availabilityLoaded = true;
+            renderPresaleCounters({ privatePresaleLimit: 20, privatePresaleClaimed: 1 });
             availabilityMessage.textContent = 'Local preview availability only. These times are not live reservations.';
             availabilityRetry.hidden = true;
             renderBookingCalendar();
@@ -1747,6 +2239,7 @@ https://templatemo.com/tm-612-parallax-starter
                             ? data.privatePresaleExpiresAt
                             : null;
                     bookingState.availabilityLoaded = true;
+                    renderPresaleCounters(data);
                     availabilityMessage.textContent = bookingState.slots.length
                         ? ''
                         : 'No field windows are open right now. Please check back as crop conditions develop.';

@@ -24,3 +24,15 @@ verify_jwt = false
 
 [functions.reservation-management]
 verify_jwt = false
+
+[functions.join-waitlist]
+verify_jwt = false
+
+[functions.join-upick-alerts]
+verify_jwt = false
+
+[functions.notify-upick-alerts]
+verify_jwt = false
+
+[functions.unsubscribe-upick-alerts]
+verify_jwt = false

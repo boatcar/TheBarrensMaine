@@ -1,1 +1,3 @@
-# Cloudflare Pages supplies HTML pretty URLs and directory indexes automatically.
+# Keep the protected Farm Office app available at its existing URL and /admin.
+/admin /farm-office/index.html 200
+/admin/ /farm-office/index.html 200

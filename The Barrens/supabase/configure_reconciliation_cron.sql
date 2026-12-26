@@ -58,15 +58,22 @@ GRANT EXECUTE ON FUNCTION app_private.invoke_square_reconciliation()
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
+    IF EXISTS (
         SELECT 1 FROM cron.job
         WHERE jobname = 'daily-square-reconciliation'
     ) THEN
-        PERFORM cron.schedule(
-            'daily-square-reconciliation',
-            '0 5 * * *',
-            'SELECT app_private.invoke_square_reconciliation();'
-        );
+        PERFORM cron.unschedule('daily-square-reconciliation');
     END IF;
+    IF EXISTS (
+        SELECT 1 FROM cron.job
+        WHERE jobname = 'square-reconciliation'
+    ) THEN
+        PERFORM cron.unschedule('square-reconciliation');
+    END IF;
+    PERFORM cron.schedule(
+        'square-reconciliation',
+        '*/5 * * * *',
+        'SELECT app_private.invoke_square_reconciliation();'
+    );
 END;
 $$;

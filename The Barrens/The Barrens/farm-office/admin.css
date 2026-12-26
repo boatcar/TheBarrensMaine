@@ -309,6 +309,270 @@ select {
   font-weight: 700;
 }
 
+.admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  padding: 0.35rem;
+}
+
+.admin-tab {
+  min-height: 52px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--green-dark);
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.admin-tab.is-active {
+  border-color: var(--green-dark);
+  background: var(--green-dark);
+  color: var(--paper);
+}
+
+.check-in-summary {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 70px;
+  border: 3px solid var(--green-dark);
+  border-radius: 12px;
+  background: #fff5cf;
+  color: #111;
+  padding: 0.85rem 1rem;
+  box-shadow: 0 8px 22px rgb(23 36 29 / 20%);
+}
+
+.check-in-summary strong {
+  font-size: clamp(1.05rem, 4vw, 1.4rem);
+}
+
+.check-in-summary span {
+  font-weight: 800;
+}
+
+.check-in-search {
+  margin: 1rem 0;
+}
+
+.check-in-search input {
+  min-height: 56px;
+  border: 2px solid var(--green-dark);
+  font-size: 1rem;
+}
+
+.check-in-list,
+.check-in-cards {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.check-in-wave {
+  overflow: hidden;
+  border: 2px solid var(--green-dark);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.check-in-wave-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: var(--green-dark);
+  color: var(--paper);
+  padding: 0.9rem 1rem;
+}
+
+.check-in-wave-heading h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.check-in-wave-heading span {
+  color: #fff5cf;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.check-in-cards {
+  padding: 0.75rem;
+}
+
+.check-in-card {
+  border: 2px solid #111;
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 1rem;
+}
+
+.check-in-card.is-checked-in {
+  border-color: #05603a;
+  background: #e8f6ee;
+}
+
+.check-in-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.check-in-card-heading h3 {
+  margin-bottom: 0.25rem;
+  color: #111;
+  font-size: 1.2rem;
+}
+
+.check-in-email {
+  margin-bottom: 0;
+  color: #38433d;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.check-in-party {
+  margin: 1rem 0;
+  color: #111;
+  font-size: 1rem;
+  font-weight: 900;
+  text-transform: capitalize;
+}
+
+.check-in-toggle {
+  width: 100%;
+  min-height: 60px;
+  border: 3px solid #111;
+  border-radius: 10px;
+  background: #f4bd3e;
+  color: #111;
+  cursor: pointer;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.check-in-toggle.is-checked {
+  border-color: #043d27;
+  background: #05603a;
+  color: #fff;
+}
+
+.check-in-toggle:focus-visible,
+.admin-tab:focus-visible,
+.check-in-search input:focus-visible {
+  outline: 4px solid #e8941a;
+  outline-offset: 3px;
+}
+
+.check-in-toggle:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.check-in-empty {
+  padding: 1.25rem;
+  color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+}
+
+.badge-checked-in {
+  background: #05603a;
+  color: #fff;
+}
+
+.waitlist-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+
+.waitlist-toolbar h2,
+.waitlist-toolbar p {
+  margin-bottom: 0;
+}
+
+.waitlist-list,
+.waitlist-cards {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.waitlist-group {
+  overflow: hidden;
+  border: 2px solid var(--green-dark);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.waitlist-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: var(--green-dark);
+  color: var(--paper);
+  padding: 0.9rem 1rem;
+}
+
+.waitlist-group-heading h2 {
+  margin-bottom: 0.2rem;
+  font-size: 1.05rem;
+}
+
+.waitlist-group-heading p {
+  margin-bottom: 0;
+  color: #fff5cf;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.waitlist-cards {
+  padding: 0.75rem;
+}
+
+.waitlist-card {
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--gold);
+  border-radius: 10px;
+  padding: 0.9rem;
+}
+
+.waitlist-card h3 {
+  margin-bottom: 0.3rem;
+  font-size: 1.05rem;
+}
+
+.waitlist-email {
+  color: var(--green);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.waitlist-created {
+  margin: 0.55rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.waitlist-empty {
+  padding: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 dialog {
   width: min(600px, calc(100% - 1.5rem));
   padding: 0;
@@ -339,6 +603,11 @@ dialog::backdrop {
 }
 
 @media (max-width: 600px) {
+  main {
+    width: min(100% - 1rem, 1120px);
+    margin-top: 0.75rem;
+  }
+
   .toolbar {
     grid-template-columns: auto 1fr auto;
   }
@@ -358,6 +627,33 @@ dialog::backdrop {
   .wave-heading,
   .guest-heading {
     align-items: flex-start;
+  }
+
+  .check-in-summary,
+  .check-in-card-heading,
+  .check-in-wave-heading,
+  .waitlist-toolbar,
+  .waitlist-group-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .check-in-summary {
+    top: 0.25rem;
+  }
+
+  .check-in-card .badge {
+    align-self: flex-start;
+  }
+
+  .admin-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .waitlist-toolbar .button,
+  .waitlist-group-heading .badge {
+    align-self: stretch;
+    text-align: center;
   }
 
   .guest-actions .button,

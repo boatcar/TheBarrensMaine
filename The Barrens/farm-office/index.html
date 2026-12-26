@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title>Reservation Admin | The Barrens</title>
-    <link rel="stylesheet" href="admin.css?v=1">
+    <link rel="stylesheet" href="/farm-office/admin.css?v=2">
   </head>
   <body>
     <header class="admin-header">
       <div>
         <p class="eyebrow">THE BARRENS</p>
-        <h1>Wave Calendar</h1>
+        <h1>Field-Day Check-In</h1>
       </div>
       <button
         class="button button-secondary"
@@ -52,7 +52,33 @@
       </section>
 
       <section id="calendarPanel" hidden>
-        <div class="toolbar panel">
+        <nav class="admin-tabs panel" aria-label="Admin views">
+          <button
+            class="admin-tab is-active"
+            id="checkInViewButton"
+            type="button"
+            aria-pressed="true"
+          >
+            Check-In
+          </button>
+          <button
+            class="admin-tab"
+            id="operationsViewButton"
+            type="button"
+            aria-pressed="false"
+          >
+            Calendar &amp; Operations
+          </button>
+          <button
+            class="admin-tab"
+            id="waitlistViewButton"
+            type="button"
+            aria-pressed="false"
+          >
+            Waitlist
+          </button>
+        </nav>
+        <div class="toolbar panel" id="dayToolbar">
           <button
             class="date-step"
             id="previousDay"
@@ -86,7 +112,42 @@
           aria-live="polite"
         >
         </p>
-        <div class="wave-list" id="waveList"></div>
+        <section id="checkInPanel">
+          <div class="check-in-summary" id="checkInSummary">
+            <strong id="checkInCount">Checked In: 0 / 0</strong>
+            <span id="checkInTotals">0 guests / 0 vehicles</span>
+          </div>
+          <label class="check-in-search" for="checkInSearch">
+            Find a guest
+            <input
+              id="checkInSearch"
+              type="search"
+              inputmode="search"
+              autocomplete="off"
+              placeholder="Search name or email"
+            >
+          </label>
+          <div class="check-in-list" id="checkInList"></div>
+        </section>
+        <section id="operationsPanel" hidden>
+          <div class="wave-list" id="waveList"></div>
+        </section>
+        <section id="waitlistPanel" hidden>
+          <div class="waitlist-toolbar panel">
+            <div>
+              <p class="eyebrow">SOLD-OUT SIGNUPS</p>
+              <h2>Waitlist</h2>
+            </div>
+            <button
+              class="button button-secondary"
+              id="exportWaitlist"
+              type="button"
+            >
+              Export CSV
+            </button>
+          </div>
+          <div class="waitlist-list" id="waitlistList"></div>
+        </section>
       </section>
     </main>
 
@@ -116,7 +177,7 @@
       </form>
     </dialog>
 
-    <script src="../admin-config.js"></script>
-    <script src="admin.js?v=1"></script>
+    <script src="/admin-config.js"></script>
+    <script src="/farm-office/admin.js?v=3"></script>
   </body>
 </html>

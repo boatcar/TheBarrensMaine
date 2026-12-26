@@ -1,8 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
-import {
-  buildReservationConfirmationEmail,
-  type ReservationConfirmation,
-} from "../_shared/reservation-confirmation.ts";
+import { processReservationEmailOutbox } from "../_shared/reservation-email-outbox.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -19,6 +16,8 @@ const resendFromEmail = (Deno.env.get("RESEND_FROM_EMAIL") ?? "").trim();
 const siteUrl = (Deno.env.get("SITE_URL") ?? "").trim().replace(/\/+$/, "");
 const reservationManagementEnabled =
   (Deno.env.get("RESERVATION_MANAGEMENT_ENABLED") ?? "").trim() === "true";
+const managementTokenSecret =
+  (Deno.env.get("RESERVATION_MANAGEMENT_TOKEN_SECRET") ?? "").trim();
 
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false },
@@ -35,12 +34,6 @@ type SquareEvent = {
       refund?: Record<string, unknown>;
     };
   };
-};
-
-type ConfirmationEmailClaim = {
-  status: "claimed" | "sent" | "processing" | "not_ready";
-  message_id?: string | null;
-  reservation?: ReservationConfirmation;
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -165,89 +158,6 @@ async function reconcilePayment(event: SquareEvent) {
   };
 }
 
-async function sendReservationConfirmation(reservationId: string) {
-  if (!resendApiKey || !resendFromEmail) {
-    throw new Error("Reservation confirmation email is not configured.");
-  }
-
-  const claimToken = crypto.randomUUID();
-  const { data, error } = await supabase.rpc(
-    "claim_reservation_confirmation_email",
-    {
-      requested_reservation_id: reservationId,
-      requested_claim_token: claimToken,
-    },
-  );
-  if (error) throw error;
-
-  const claim = data as ConfirmationEmailClaim | null;
-  if (claim?.status === "sent" || claim?.status === "processing") return;
-  if (claim?.status !== "claimed" || !claim.reservation) {
-    throw new Error("Reservation confirmation email is not ready.");
-  }
-
-  try {
-    if (reservationManagementEnabled) {
-      const manageToken = crypto.randomUUID().replaceAll("-", "") +
-        crypto.randomUUID().replaceAll("-", "");
-      const { data: tokenStored, error: tokenError } = await supabase.rpc(
-        "set_reservation_manage_token",
-        {
-          requested_reservation_id: reservationId,
-          requested_manage_token: manageToken,
-        },
-      );
-      if (tokenError || !tokenStored || !siteUrl) {
-        throw tokenError ??
-          new Error("Reservation management link could not be created.");
-      }
-      claim.reservation.manage_url =
-        `${siteUrl}/manage-reservation.html#token=${
-          encodeURIComponent(manageToken)
-        }`;
-    }
-    const email = buildReservationConfirmationEmail(claim.reservation);
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${resendApiKey}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `reservation-confirmation/${reservationId}`,
-      },
-      body: JSON.stringify({
-        from: resendFromEmail,
-        to: [claim.reservation.customer_email],
-        subject: email.subject,
-        text: email.text,
-        html: email.html,
-      }),
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || typeof payload?.id !== "string") {
-      throw new Error(`Resend returned HTTP ${response.status}.`);
-    }
-
-    const { data: completed, error: completionError } = await supabase.rpc(
-      "complete_reservation_confirmation_email",
-      {
-        requested_reservation_id: reservationId,
-        requested_claim_token: claimToken,
-        requested_message_id: payload.id,
-      },
-    );
-    if (completionError) throw completionError;
-    if (!completed) {
-      throw new Error("Reservation confirmation email claim was lost.");
-    }
-  } catch (error) {
-    await supabase.rpc("release_reservation_confirmation_email", {
-      requested_reservation_id: reservationId,
-      requested_claim_token: claimToken,
-    });
-    throw error;
-  }
-}
-
 async function reconcileRefund(event: SquareEvent) {
   const refund = event.data?.object?.refund;
   if (!refund) throw new Error("Refund event has no refund object.");
@@ -280,76 +190,7 @@ async function reconcileRefund(event: SquareEvent) {
 
   if (error) throw error;
   if (!reconciled) throw new Error("Refund event did not match a reservation.");
-  if (refundStatus !== "COMPLETED") return null;
-
-  const { data: completion, error: completionError } = await supabase.rpc(
-    "get_refund_completion",
-    { requested_payment_id: paymentId },
-  );
-  if (completionError) throw completionError;
-  return completion as {
-    reservation_id: string;
-    customer_name: string;
-    customer_email: string;
-    starts_at: string;
-    total_cents: number;
-    square_refund_id: string;
-  } | null;
-}
-
-async function sendRefundConfirmation(completion: {
-  reservation_id: string;
-  customer_name: string;
-  customer_email: string;
-  starts_at: string;
-  total_cents: number;
-}) {
-  if (!resendApiKey || !resendFromEmail) {
-    throw new Error("Refund confirmation email is not configured.");
-  }
-  const amount = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(completion.total_cents / 100);
-  const arrival = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(completion.starts_at));
-  const emailResponse = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key":
-        `reservation-refund-completed/${completion.reservation_id}`,
-    },
-    body: JSON.stringify({
-      from: resendFromEmail,
-      to: [completion.customer_email],
-      subject: "Your refund from The Barrens is complete",
-      text:
-        `Hello ${completion.customer_name},\n\nSquare confirmed your full refund of ${amount} for the reservation that was scheduled for ${arrival}. The reservation is cancelled and the field time has been released.\n\nSorry to see you cancel. We hope to see ya next time!\n\nThe Barrens`,
-      html:
-        `<p>Hello ${
-          completion.customer_name.replace(/[&<>"']/g, "")
-        },</p><p>Square confirmed your full refund of <strong>${amount}</strong> for the reservation that was scheduled for <strong>${arrival}</strong>.</p><p>The reservation is cancelled and the field time has been released.</p><p>Sorry to see you cancel. We hope to see ya next time!</p><p>The Barrens</p>`,
-    }),
-  });
-  const payload = await emailResponse.json().catch(() => null);
-  if (!emailResponse.ok || typeof payload?.id !== "string") {
-    throw new Error(`Resend returned HTTP ${emailResponse.status}.`);
-  }
-  await supabase.rpc("record_refund_notification", {
-    requested_reservation_id: completion.reservation_id,
-    requested_status: "delivered",
-    requested_message_id: payload.id,
-    requested_error: null,
-  });
+  return reconciled;
 }
 
 Deno.serve(async (request) => {
@@ -415,7 +256,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ received: true, duplicate: true }, 200);
   }
   if (claimStatus === "stale") {
-    return jsonResponse({ error: "Event is outside the replay window." }, 401);
+    return jsonResponse({ error: "Event timestamp is invalid." }, 401);
   }
   if (claimStatus !== "claimed") {
     return jsonResponse({ error: "Event is already processing." }, 503);
@@ -423,13 +264,26 @@ Deno.serve(async (request) => {
 
   try {
     if (eventType.startsWith("payment.")) {
-      const payment = await reconcilePayment(event);
-      if (payment.paymentStatus === "COMPLETED") {
-        await sendReservationConfirmation(payment.reservationId);
-      }
+      await reconcilePayment(event);
     } else {
-      const completion = await reconcileRefund(event);
-      if (completion) await sendRefundConfirmation(completion);
+      await reconcileRefund(event);
+    }
+
+    try {
+      await processReservationEmailOutbox(supabase, {
+        resendApiKey,
+        resendFromEmail,
+        siteUrl,
+        reservationManagementEnabled,
+        managementTokenSecret,
+      }, 5);
+    } catch (emailError) {
+      console.error("Reservation email outbox processing failed", {
+        eventId,
+        message: emailError instanceof Error
+          ? emailError.message
+          : "Unknown error",
+      });
     }
 
     const { data: completed, error: completionError } = await supabase.rpc(

@@ -45,6 +45,17 @@ type AdminAuthResult =
   | { ok: true; user: User }
   | { ok: false; error: string; status: 401 | 403 };
 
+type WaitlistRow = {
+  id: string;
+  created_at: string;
+  name: string;
+  email: string;
+  pass_type: "standard" | "private";
+  target_date: string;
+  wave_time: string;
+  notified_at: string | null;
+};
+
 function jsonResponse(body: unknown, status: number, origin: string | null) {
   return sharedJsonResponse(body, status, origin, ALLOWED_METHODS);
 }
@@ -86,6 +97,30 @@ function addContactPostalCodes(
         }
         reservation.contact_postal_code =
           postalCodes.get(reservation.id) ?? null;
+      }
+    }
+  }
+  return dayView;
+}
+
+function addCheckInStates(
+  dayView: unknown,
+  rows: Array<{ reservation_id: string; checked_in_at: string | null }>,
+) {
+  if (!isRecord(dayView) || !Array.isArray(dayView.waves)) return dayView;
+  const checkInStates = new Map(
+    rows.map((row) => [row.reservation_id, row.checked_in_at]),
+  );
+  for (const wave of dayView.waves) {
+    if (!isRecord(wave) || !Array.isArray(wave.slots)) continue;
+    for (const slot of wave.slots) {
+      if (!isRecord(slot) || !Array.isArray(slot.reservations)) continue;
+      for (const reservation of slot.reservations) {
+        if (!isRecord(reservation) || typeof reservation.id !== "string") {
+          continue;
+        }
+        reservation.checked_in_at =
+          checkInStates.get(reservation.id) ?? null;
       }
     }
   }
@@ -290,21 +325,28 @@ Deno.serve(async (request) => {
     if (!validDate(date)) {
       return jsonResponse({ error: "Date must use YYYY-MM-DD." }, 400, origin);
     }
-    const [dayViewResult, postalCodeResult] = await Promise.all([
+    const [dayViewResult, postalCodeResult, checkInResult] = await Promise.all([
       supabase.rpc("get_admin_day_view", { requested_date: date }),
       supabase.rpc("get_admin_contact_postal_codes", {
         requested_date: date,
       }),
+      supabase.rpc("get_admin_check_in_states", {
+        requested_date: date,
+      }),
     ]);
-    if (dayViewResult.error || postalCodeResult.error) {
-      const error = dayViewResult.error ?? postalCodeResult.error;
+    if (dayViewResult.error || postalCodeResult.error || checkInResult.error) {
+      const error = dayViewResult.error ?? postalCodeResult.error ??
+        checkInResult.error;
       console.error("Admin day view failed", { code: error?.code });
       return rpcErrorResponse(error?.message ?? "", origin);
     }
     return jsonResponse(
-      addContactPostalCodes(
-        dayViewResult.data,
-        postalCodeResult.data ?? [],
+      addCheckInStates(
+        addContactPostalCodes(
+          dayViewResult.data,
+          postalCodeResult.data ?? [],
+        ),
+        checkInResult.data ?? [],
       ),
       200,
       origin,
@@ -340,11 +382,85 @@ Deno.serve(async (request) => {
         row.vehicle_type,
       ].map(csvCell).join(","));
     }
-    const headers = new Headers(corsHeaders(origin));
+    const headers = new Headers(sharedCorsHeaders(origin, ALLOWED_METHODS));
     headers.set("Content-Type", "text/csv; charset=utf-8");
     headers.set(
       "Content-Disposition",
       'attachment; filename="the-barrens-travel-zip-report.csv"',
+    );
+    return new Response(`${lines.join("\r\n")}\r\n`, {
+      status: 200,
+      headers,
+    });
+  }
+
+  if (request.method === "GET" && route === "waitlist") {
+    const { data, error } = await supabase
+      .from("waitlist")
+      .select(
+        "id,created_at,name,email,pass_type,target_date,wave_time,notified_at",
+      )
+      .order("target_date", { ascending: true })
+      .order("wave_time", { ascending: true })
+      .order("created_at", { ascending: true })
+      .limit(5000)
+      .returns<WaitlistRow[]>();
+    if (error) {
+      console.error("Admin waitlist query failed", { code: error.code });
+      return jsonResponse(
+        { error: "Waitlist signups could not be loaded." },
+        500,
+        origin,
+      );
+    }
+    return jsonResponse({ signups: data ?? [] }, 200, origin);
+  }
+
+  if (request.method === "GET" && route === "waitlist.csv") {
+    const { data, error } = await supabase
+      .from("waitlist")
+      .select(
+        "created_at,name,email,pass_type,target_date,wave_time,notified_at",
+      )
+      .order("target_date", { ascending: true })
+      .order("wave_time", { ascending: true })
+      .order("created_at", { ascending: true })
+      .limit(5000)
+      .returns<Omit<WaitlistRow, "id">[]>();
+    if (error) {
+      console.error("Admin waitlist CSV query failed", { code: error.code });
+      return jsonResponse(
+        { error: "Waitlist export could not be prepared." },
+        500,
+        origin,
+      );
+    }
+    const columns = [
+      "target_date",
+      "wave_time",
+      "pass_type",
+      "name",
+      "email",
+      "created_at",
+      "notified_at",
+    ];
+    const lines = [columns.map(csvCell).join(",")];
+    for (const row of data ?? []) {
+      lines.push([
+        row.target_date,
+        row.wave_time,
+        row.pass_type,
+        row.name,
+        row.email,
+        row.created_at,
+        row.notified_at,
+      ].map(csvCell).join(","));
+    }
+    const headers = new Headers(sharedCorsHeaders(origin, ALLOWED_METHODS));
+    headers.set("Content-Type", "text/csv; charset=utf-8");
+    headers.set(
+      "Content-Disposition",
+      'attachment; filename="the-barrens-waitlist.csv"',
     );
     return new Response(`${lines.join("\r\n")}\r\n`, {
       status: 200,
@@ -363,6 +479,43 @@ Deno.serve(async (request) => {
     );
     if (error) return rpcErrorResponse(error.message, origin);
     return jsonResponse({ slots: data ?? [] }, 200, origin);
+  }
+
+  if (request.method === "POST" && route === "check-in") {
+    const body = await readJsonBody(request);
+    if (!isRecord(body)) {
+      return jsonResponse({ error: "Request body is invalid." }, 400, origin);
+    }
+    const reservationId = typeof body.reservation_id === "string"
+      ? body.reservation_id
+      : "";
+    if (
+      !UUID_PATTERN.test(reservationId) ||
+      typeof body.checked_in !== "boolean"
+    ) {
+      return jsonResponse(
+        { error: "Check-in request is invalid." },
+        400,
+        origin,
+      );
+    }
+
+    const { data, error } = await supabase.rpc("set_reservation_check_in", {
+      requested_reservation_id: reservationId,
+      requested_checked_in: body.checked_in,
+      requested_actor_id: auth.user.id,
+    });
+    if (error) {
+      if (error.message.includes("RESERVATION_NOT_CHECK_IN_ELIGIBLE")) {
+        return jsonResponse(
+          { error: "Only confirmed paid reservations can be checked in." },
+          409,
+          origin,
+        );
+      }
+      return rpcErrorResponse(error.message, origin);
+    }
+    return jsonResponse(data, 200, origin);
   }
 
   if (request.method === "POST" && route === "reschedule") {

@@ -41,6 +41,22 @@ export type ContactPayload = {
   submission_id: string;
 };
 
+export const WAITLIST_PASS_TYPES = ["standard", "private"] as const;
+export type WaitlistPassType = typeof WAITLIST_PASS_TYPES[number];
+
+export type WaitlistPayload = {
+  name: string;
+  email: string;
+  pass_type: WaitlistPassType;
+  target_date: string;
+  wave_time: string;
+  wave_starts_at: string;
+  turnstile_token: string;
+  website_url: string;
+  form_rendered_at: number;
+  submission_id: string;
+};
+
 export type ValidationResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string };
@@ -56,6 +72,8 @@ const FORBIDDEN_MONEY_KEY = /(amount|price|discount)/i;
 const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F]/;
 const CONTACT_CONTROL_CHARACTERS =
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 function invalid<T>(error: string): ValidationResult<T> {
   return { ok: false, error };
@@ -300,6 +318,199 @@ export function validateContactPayload(
       website_url: "",
       submission_id: submissionId.toLowerCase(),
     },
+  };
+}
+
+export function validateWaitlistPayload(
+  input: unknown,
+  now = Date.now(),
+): ValidationResult<WaitlistPayload> {
+  if (!isRecord(input)) {
+    return invalid("Waitlist details are incomplete.");
+  }
+  if (typeof input.website_url !== "string" || input.website_url !== "") {
+    return invalid("Waitlist details could not be validated.");
+  }
+  if (
+    typeof input.form_rendered_at !== "number" ||
+    !Number.isInteger(input.form_rendered_at)
+  ) {
+    return invalid("Waitlist timing could not be validated.");
+  }
+  const formAge = now - input.form_rendered_at;
+  if (formAge < MIN_FORM_COMPLETION_MS || formAge > MAX_FORM_AGE_MS) {
+    return invalid("Please review the waitlist details and try again.");
+  }
+
+  const guest = normalizeGuest({
+    guest_name: input.name,
+    guest_email: input.email,
+  });
+  if (!guest.ok) return invalid(guest.error);
+
+  const passType = input.pass_type;
+  if (
+    typeof passType !== "string" ||
+    !(WAITLIST_PASS_TYPES as readonly string[]).includes(passType)
+  ) {
+    return invalid("Please choose a valid pass type.");
+  }
+
+  const targetDate = input.target_date;
+  if (typeof targetDate !== "string" || !DATE_PATTERN.test(targetDate)) {
+    return invalid("Waitlist date is invalid.");
+  }
+  const [year, month, day] = targetDate.split("-").map(Number);
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsedDate.getUTCFullYear() !== year ||
+    parsedDate.getUTCMonth() !== month - 1 ||
+    parsedDate.getUTCDate() !== day
+  ) {
+    return invalid("Waitlist date is invalid.");
+  }
+
+  const waveTime = input.wave_time;
+  if (typeof waveTime !== "string" || !TIME_PATTERN.test(waveTime)) {
+    return invalid("Waitlist wave time is invalid.");
+  }
+  const waveStartsAt = input.wave_starts_at;
+  const parsedWave = typeof waveStartsAt === "string"
+    ? new Date(waveStartsAt)
+    : new Date(NaN);
+  if (
+    !Number.isFinite(parsedWave.getTime()) ||
+    parsedWave.getTime() <= now
+  ) {
+    return invalid("Waitlist wave is invalid.");
+  }
+
+  const turnstileToken = typeof input.turnstile_token === "string"
+    ? input.turnstile_token.trim()
+    : "";
+  if (!turnstileToken || turnstileToken.length > 2_048) {
+    return invalid("Bot verification could not be validated.");
+  }
+  const submissionId = input.submission_id;
+  if (typeof submissionId !== "string" || !UUID_PATTERN.test(submissionId)) {
+    return invalid("Waitlist submission is invalid.");
+  }
+
+  return {
+    ok: true,
+    value: {
+      name: guest.guestName,
+      email: guest.guestEmail,
+      pass_type: passType as WaitlistPassType,
+      target_date: targetDate,
+      wave_time: waveTime,
+      wave_starts_at: parsedWave.toISOString(),
+      turnstile_token: turnstileToken,
+      website_url: "",
+      form_rendered_at: input.form_rendered_at,
+      submission_id: submissionId.toLowerCase(),
+    },
+  };
+}
+
+export type UpickAlertJoinPayload = {
+  email: string;
+  pass_type: WaitlistPassType;
+  preferred_date: string | null;
+  turnstile_token: string;
+};
+
+export type UpickAlertNotifyPayload = {
+  pass_type: WaitlistPassType;
+  opened_date: string | null;
+  note: string;
+};
+
+export function validateIsoDate(value: unknown): string | null {
+  if (typeof value !== "string" || !DATE_PATTERN.test(value)) return null;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day
+    ? value
+    : null;
+}
+
+function normalizeAlertEmail(value: unknown) {
+  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return email.length >= 3 && email.length <= 254 &&
+      EMAIL_PATTERN.test(email) && !CONTROL_CHARACTERS.test(email)
+    ? email
+    : null;
+}
+
+function normalizeAlertPassType(value: unknown): WaitlistPassType | null {
+  return typeof value === "string" &&
+      (WAITLIST_PASS_TYPES as readonly string[]).includes(value)
+    ? value as WaitlistPassType
+    : null;
+}
+
+export function validateUpickAlertJoinPayload(
+  input: unknown,
+): ValidationResult<UpickAlertJoinPayload> {
+  if (!isRecord(input)) return invalid("Signup details are incomplete.");
+  if (typeof input.website_url !== "string" || input.website_url !== "") {
+    return invalid("Signup details could not be validated.");
+  }
+  const email = normalizeAlertEmail(input.email);
+  if (!email) return invalid("Please enter a valid email address.");
+  const passType = normalizeAlertPassType(input.pass_type);
+  if (!passType) return invalid("Please choose a valid pass type.");
+
+  let preferredDate: string | null = null;
+  if (input.preferred_date !== null && input.preferred_date !== undefined) {
+    preferredDate = validateIsoDate(input.preferred_date);
+    if (!preferredDate) return invalid("Preferred date is invalid.");
+  }
+
+  const turnstileToken = typeof input.turnstile_token === "string"
+    ? input.turnstile_token.trim()
+    : "";
+  if (!turnstileToken || turnstileToken.length > 2_048) {
+    return invalid("Bot verification could not be validated.");
+  }
+  return {
+    ok: true,
+    value: {
+      email,
+      pass_type: passType,
+      preferred_date: preferredDate,
+      turnstile_token: turnstileToken,
+    },
+  };
+}
+
+export function validateUpickAlertNotifyPayload(
+  input: unknown,
+): ValidationResult<UpickAlertNotifyPayload> {
+  if (!isRecord(input)) return invalid("Notification details are incomplete.");
+  const passType = normalizeAlertPassType(input.pass_type);
+  if (!passType) return invalid("Please choose a valid pass type.");
+
+  let openedDate: string | null = null;
+  if (input.opened_date !== null && input.opened_date !== undefined) {
+    openedDate = validateIsoDate(input.opened_date);
+    if (!openedDate) return invalid("Opened date is invalid.");
+  }
+
+  let note = "";
+  if (input.note !== null && input.note !== undefined) {
+    if (typeof input.note !== "string") return invalid("Note is invalid.");
+    note = input.note.trim();
+    if (note.length > 500 || CONTACT_CONTROL_CHARACTERS.test(note)) {
+      return invalid("Note must be 500 characters or fewer.");
+    }
+  }
+  return {
+    ok: true,
+    value: { pass_type: passType, opened_date: openedDate, note },
   };
 }
 

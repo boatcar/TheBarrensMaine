@@ -288,7 +288,16 @@ Deno.serve(async (request) => {
     }),
   });
   const squareResult = await squareResponse.json().catch(() => null);
-  if (!squareResponse.ok || typeof squareResult?.refund?.id !== "string") {
+  const squareRefund = squareResult?.refund;
+  if (
+    !squareResponse.ok ||
+    typeof squareRefund?.id !== "string" ||
+    squareRefund.payment_id !== data.square_payment_id ||
+    typeof squareRefund.status !== "string" ||
+    typeof squareRefund.updated_at !== "string" ||
+    !Number.isSafeInteger(squareRefund.amount_money?.amount) ||
+    squareRefund.amount_money.amount !== data.amount_cents
+  ) {
     console.error("Square refund request failed", {
       reservationId,
       httpStatus: squareResponse.status,
@@ -302,12 +311,38 @@ Deno.serve(async (request) => {
     );
   }
 
+  const { data: reconciled, error: reconciliationError } = await supabase.rpc(
+    "reconcile_square_refund",
+    {
+      requested_payment_id: squareRefund.payment_id,
+      requested_refund_id: squareRefund.id,
+      requested_refund_status: squareRefund.status,
+      requested_refund_amount: squareRefund.amount_money.amount,
+      requested_updated_at: squareRefund.updated_at,
+    },
+  );
+  if (reconciliationError || !reconciled) {
+    console.error("Accepted Square refund could not be recorded", {
+      reservationId,
+      refundId: squareRefund.id,
+      code: reconciliationError?.code,
+    });
+    return response(
+      {
+        error:
+          "Square accepted the refund, but its status could not be recorded yet. Please retry this request.",
+      },
+      500,
+      origin,
+    );
+  }
+
   await sendRefundEmail(data);
   return response(
     {
       status: "refund_pending",
       reservation_id: reservationId,
-      refund_id: squareResult.refund.id,
+      refund_id: squareRefund.id,
       message:
         "Your full refund is processing. The reservation will be released when Square confirms it.",
     },

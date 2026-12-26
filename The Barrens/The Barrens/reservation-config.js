@@ -1,4 +1,6 @@
 window.THE_BARRENS_RESERVATION_API = 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/reservations';
+window.THE_BARRENS_WAITLIST_API = 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/join-waitlist';
+window.THE_BARRENS_UPICK_ALERTS_API = 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/join-upick-alerts';
 window.THE_BARRENS_LOCAL_PREVIEW = false;
 window.THE_BARRENS_SQUARE = {
 	environment: 'sandbox',

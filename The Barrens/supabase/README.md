@@ -55,6 +55,15 @@
     Then run `add_reservation_cancellation_lifecycle.sql` followed by
     `verify_reservation_cancellation_lifecycle.sql`. The verification must
     include `PASS: reservation cancellation lifecycle checks succeeded`.
+    Then run `add_reliable_square_processing.sql` followed by
+    `verify_reliable_square_processing.sql`. The verification must include
+    `PASS: reliable Square processing checks succeeded`.
+    Run `add_reservation_check_in.sql` followed by
+    `verify_reservation_check_in.sql`. The verification must include
+    `PASS: reservation check-in checks succeeded`.
+    Then run `add_sold_out_waitlist.sql` followed by
+    `verify_sold_out_waitlist.sql`. The verification must include
+    `PASS: sold-out waitlist checks succeeded`.
 11. Run `seed_reservation_slots.sql`. It idempotently creates 520 vehicle slots
    across 130 August 2027 Monday-Saturday waves, plus one mutually exclusive
    Private Pass option per wave. All inventory starts with `is_open = false`.
@@ -66,7 +75,7 @@
    ```powershell
    supabase login
    supabase link --project-ref PROJECT_REF
-   supabase secrets set SQUARE_ACCESS_TOKEN=... SQUARE_LOCATION_ID=... SQUARE_ENVIRONMENT=production SITE_URL=https://thebarrensmaine.com TURNSTILE_SECRET_KEY=... PRIVATE_PASS_INVITE_JWT_SECRET=... RECONCILIATION_SECRET=... RESEND_API_KEY=re_... RESEND_FROM_EMAIL="The Barrens <website@thebarrensmaine.com>" CONTACT_TO_EMAIL=hello@thebarrensmaine.com
+   supabase secrets set SQUARE_ACCESS_TOKEN=... SQUARE_LOCATION_ID=... SQUARE_ENVIRONMENT=production SITE_URL=https://thebarrensmaine.com TURNSTILE_SECRET_KEY=... PRIVATE_PASS_INVITE_JWT_SECRET=... RESERVATION_MANAGEMENT_TOKEN_SECRET=... RECONCILIATION_SECRET=... RESEND_API_KEY=re_... RESEND_FROM_EMAIL="The Barrens <website@thebarrensmaine.com>" CONTACT_TO_EMAIL=hello@thebarrensmaine.com RESERVATION_MANAGEMENT_ENABLED=true
    ```
 
    Optional secrets:
@@ -79,6 +88,10 @@
    - `TURNSTILE_ALLOWED_HOSTNAMES` - comma-separated preview or localhost
      hostnames accepted only while `SQUARE_ENVIRONMENT=sandbox`. Production
      accepts only the hostname from `SITE_URL`.
+   - `RESERVATION_MANAGEMENT_ENABLED` - set to `true` to include guest
+     management links in confirmation emails. When enabled,
+     `RESERVATION_MANAGEMENT_TOKEN_SECRET` is required and must be a dedicated
+     long random value. Keep it stable so retried emails contain the same link.
 
 14. Deploy the reservation functions (the `_shared` folder is bundled automatically):
 
@@ -92,14 +105,34 @@
    supabase functions deploy admin
    supabase functions deploy contact
    supabase functions deploy reservation-management
+   supabase functions deploy join-waitlist
+   supabase functions deploy join-upick-alerts
+   supabase functions deploy notify-upick-alerts
+   supabase functions deploy unsubscribe-upick-alerts
    ```
+
+   U Pick alerts (the "Join Waitlist" modal on `/reservations`) are separate
+   from the per-wave waitlist. Run `add_upick_alerts.sql`, then
+   `verify_upick_alerts.sql`, which must print
+   `PASS: U Pick alerts checks succeeded`. `join-upick-alerts` uses the
+   Turnstile action `upick_alerts`; `notify-upick-alerts` requires staff admin
+   auth and accepts `{ "pass_type": "standard|private", "opened_date":
+   "YYYY-MM-DD", "note": "..." }`; `unsubscribe-upick-alerts` redirects to
+   `waitlist-unsubscribed.html`. Set `THE_BARRENS_UPICK_ALERTS_API` in
+   `reservation-config.js` to the `join-upick-alerts` URL. Alerts are
+   first-come, first-served and never hold a spot.
 
    The contact function verifies Turnstile, applies IP/email rate limits, and
    reports success only after Resend returns a message ID. The sender domain
    must be verified in Resend. After a signed Square webhook confirms payment,
    the webhook function claims and sends one idempotent reservation email. The
-   email includes the private arrival address; failed delivery releases the
-   claim so Square can retry without duplicating a successful email.
+   email includes the private arrival address. Payment and completed-refund
+   emails are written to a private outbox, claimed idempotently, and retried
+   with backoff by the reconciliation worker.
+   The waitlist function accepts signups only for waves that the server confirms
+   are sold out. It uses the dedicated Turnstile action
+   `reservation_waitlist`, applies IP/email rate limits, and writes with the
+   service role. Anonymous clients have no direct table insert permission.
 
 15. In Square Developer Dashboard, create a webhook subscription with this exact
     notification URL:
@@ -138,13 +171,19 @@
    https://PROJECT_REF.supabase.co/functions/v1/reservations
    ```
 
+   Set `THE_BARRENS_WAITLIST_API` to:
+
+   ```text
+   https://PROJECT_REF.supabase.co/functions/v1/join-waitlist
+   ```
+
 19. Create the Cloudflare Turnstile widget for `thebarrensmaine.com`, set its
     public site key in `reservation-config.js`, and keep its secret only in
     `TURNSTILE_SECRET_KEY`.
 20. Create Vault secrets named `reconciliation_function_url`,
     `reconciliation_function_jwt`, and `reconciliation_secret`, then run
-    `configure_reconciliation_cron.sql`. The cron invokes reconciliation daily
-    at 05:00 UTC.
+    `configure_reconciliation_cron.sql`. The cron invokes payment, refund, and
+    email reconciliation every five minutes.
 21. Update the `connect-src` entry in the site root `_headers` file so the
     Content Security Policy allows `https://PROJECT_REF.supabase.co`. Cloudflare
     Pages applies `_headers` and `_redirects` from the deployed site root.
@@ -195,13 +234,21 @@ selects a slot.
   arrival slots. A private reservation has exclusive use of its entire wave.
 - Berry sales are weighed and billed at the farm stand and are not reservation
   pricing tiers.
+- Sold-out waitlist submissions use a separate, single-use Turnstile token and
+  are accepted only when current server availability confirms the selected wave
+  is unavailable for that pass type. Duplicate email/pass/date/wave signups are
+  idempotent. RLS permits `SELECT` and `UPDATE` only to authenticated users whose
+  immutable app metadata contains the admin role; the Farm Office also enforces
+  its existing server-side admin allowlist before list or CSV access.
 - Charges appear on card statements as `SQ *THE BARRENS`.
 - Square webhook signatures are verified against the raw request body and exact
-  notification URL before any event is processed. Events outside the five-minute
-  replay window are rejected and event IDs are deduplicated. Completed payments
-  must exactly match the reservation amount, USD currency, configured location,
-  and   a non-HIGH risk level. Full refunds cancel reservations and release
-  inventory; partial refunds preserve the reservation status.
+  notification URL before any event is processed. Event IDs are deduplicated,
+  active claims expire after five minutes, and authentic delayed Square retries
+  remain processable. Completed payments must exactly match the reservation
+  amount, USD currency, configured location, and a non-HIGH risk level. Full
+  refunds cancel reservations and release inventory; partial refunds preserve
+  the reservation status. Accepted refunds are persisted immediately and the
+  reconciliation worker polls pending refund IDs if a webhook is lost.
 - `verify_jwt` is disabled for anonymous guest endpoints and the Square webhook.
   The reservation-management function performs its own high-entropy token or
   authenticated staff authorization. Keep the service role key and Square
@@ -260,10 +307,11 @@ ORDER BY created_at;
 
 The availability function returns active private holds and confirmed reservations in `privateBookedWaves`. The booking calendar uses those wave timestamps to display the gold `PRIVATE PASS BOOKED` flag without exposing customer information.
 
-## Protected admin wave calendar
+## Protected admin field-day check-in and wave calendar
 
-The static `/farm-office` page signs staff in through Supabase Auth. The browser sends
-the user's access token to the `admin` Edge Function; the function validates it
+The static `/admin` and `/farm-office` routes serve the same protected staff
+application. It signs staff in through Supabase Auth. The browser sends the
+user's access token to the `admin` Edge Function; the function validates it
 with Supabase Auth, then requires either:
 
 - `app_metadata.role = "admin"` (or an `admin` entry in
@@ -284,7 +332,7 @@ key in `admin-config.js`.
 3. Put the project's public anon key in `admin-config.js`. The anon key is a
    public browser identifier; RLS and the protected Edge Function remain the
    security boundaries.
-4. Deploy `admin`, publish the site, and open `/farm-office`.
+4. Deploy `admin`, publish the site, and open `/admin`.
 5. Before production, change `squarePaymentUrlTemplate` in `admin-config.js`
    from the Sandbox dashboard hostname to:
 
@@ -296,11 +344,13 @@ key in `admin-config.js`.
    Square links when its configuration still declares Sandbox.
 
 The protected day view includes customer and Square identifiers only after the
-admin check. The browser never receives the service-role key. Rescheduling locks
-both waves in deterministic order, preserves payment state, writes an audit
-record, and then sends a Resend confirmation. If email delivery fails, the move
-remains committed and the API/UI explicitly tells staff to contact the guest;
-the failure is also written to `app_private.audit_logs`.
+admin check. The browser never receives the service-role key. Check-in updates
+use an authenticated admin endpoint and a service-role-only RPC; every change
+is timestamped and audited. Rescheduling locks both waves in deterministic
+order, preserves payment state, writes an audit record, and then sends a Resend
+confirmation. If email delivery fails, the move remains committed and the
+API/UI explicitly tells staff to contact the guest; the failure is also written
+to `app_private.audit_logs`.
 
 The day view may show the optional home ZIP stored with the private reservation.
 The authenticated `travel-report.csv` export contains reservation date, home

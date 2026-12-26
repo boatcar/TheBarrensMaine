@@ -40,6 +40,7 @@ function Require-Header {
 $marker = Require-Content "/deployment-version.json" "reservation-management-2026-12"
 $reservations = Require-Content "/reservations" "<title>U-Pick Reservations"
 $admin = Require-Content "/farm-office" "<title>Reservation Admin"
+$adminAlias = Require-Content "/admin" "<title>Reservation Admin"
 $management = Require-Content "/manage-reservation" "<title>Manage Reservation"
 $adminConfig = Require-Content "/admin-config.js" "THE_BARRENS_ADMIN"
 $reservationConfig = Require-Content "/reservation-config.js" "THE_BARRENS_SQUARE"
@@ -63,7 +64,7 @@ if ($adminConfig.Content -notmatch "managementApiUrl:\s*['""]https://[^'""]+/fun
     throw "Production admin-config.js is missing the reservation management endpoint."
 }
 
-foreach ($response in @($reservations, $admin, $management)) {
+foreach ($response in @($reservations, $admin, $adminAlias, $management)) {
     Require-Header $response "Strict-Transport-Security" "max-age=31536000"
     Require-Header $response "X-Content-Type-Options" "nosniff"
     Require-Header $response "X-Frame-Options" "DENY"

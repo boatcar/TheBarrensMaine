@@ -7,6 +7,7 @@ import {
   validateContactPayload,
   validatePaymentPayload,
   validateReservationHoldPayload,
+  validateWaitlistPayload,
 } from "./validation.ts";
 
 const now = Date.UTC(2026, 11, 17);
@@ -197,6 +198,57 @@ Deno.test("contact payload bounds message length", () => {
       website_url: "",
       submission_id: validHold.slot_id,
     }).ok,
+    false,
+  );
+});
+
+Deno.test("accepts a normalized sold-out waitlist payload", () => {
+  const result = validateWaitlistPayload({
+    name: "  Test   Guest ",
+    email: "GUEST@example.com",
+    pass_type: "standard",
+    target_date: "2027-08-02",
+    wave_time: "09:00",
+    wave_starts_at: "2027-08-02T09:00:00-04:00",
+    turnstile_token: "verified-token",
+    website_url: "",
+    form_rendered_at: now - 3_000,
+    submission_id: validHold.slot_id,
+  }, now);
+  assert(result.ok);
+  if (result.ok) {
+    assertEquals(result.value.name, "Test Guest");
+    assertEquals(result.value.email, "guest@example.com");
+    assertEquals(result.value.wave_time, "09:00");
+  }
+});
+
+Deno.test("waitlist payload rejects bots, open-ended times, and past waves", () => {
+  const payload = {
+    name: "Test Guest",
+    email: "guest@example.com",
+    pass_type: "private",
+    target_date: "2027-08-02",
+    wave_time: "09:00",
+    wave_starts_at: "2027-08-02T09:00:00-04:00",
+    turnstile_token: "verified-token",
+    website_url: "",
+    form_rendered_at: now - 3_000,
+    submission_id: validHold.slot_id,
+  };
+  assertEquals(
+    validateWaitlistPayload({ ...payload, website_url: "bot" }, now).ok,
+    false,
+  );
+  assertEquals(
+    validateWaitlistPayload({ ...payload, wave_time: "9 AM" }, now).ok,
+    false,
+  );
+  assertEquals(
+    validateWaitlistPayload({
+      ...payload,
+      wave_starts_at: "2020-08-02T09:00:00-04:00",
+    }, now).ok,
     false,
   );
 });
