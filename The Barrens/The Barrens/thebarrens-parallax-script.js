@@ -1455,7 +1455,7 @@ https://templatemo.com/tm-612-parallax-starter
             if (!bookingState.vehicleType) {
                 guestLimitNote.textContent = 'Choose the vehicle your party will arrive in.';
             } else if (bookingState.type === 'private') {
-                guestLimitNote.textContent = 'The Barrens Private Pass allows up to eight guests and five adults.';
+                guestLimitNote.textContent = 'The Barrens Private Pass is one vehicle with up to five adults, plus children under 13, for eight guests total.';
             } else if (bookingState.vehicleType === 'car') {
                 guestLimitNote.textContent = 'Car reservations allow up to five guests.';
             } else {
@@ -1767,7 +1767,7 @@ https://templatemo.com/tm-612-parallax-starter
 
             timeFieldset.disabled = false;
             timePrompt.textContent = bookingState.type === 'private'
-                ? 'THE PRIVATE BARRENS PASS RESERVES THE ENTIRE TWO HOUR WINDOW FOR UP TO EIGHT GUESTS AND FIVE ADULTS'
+                ? 'THE PRIVATE BARRENS PASS RESERVES THE ENTIRE TWO HOUR WINDOW FOR ONE VEHICLE: UP TO FIVE ADULTS PLUS CHILDREN UNDER 13, EIGHT GUESTS TOTAL'
                 : 'Four arrival times are offered within each two hour field access window, one car per time slot.';
 
             slots.forEach(function (slot) {
