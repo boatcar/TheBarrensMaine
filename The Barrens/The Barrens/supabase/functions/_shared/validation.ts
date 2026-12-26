@@ -413,10 +413,16 @@ export function validateWaitlistPayload(
   };
 }
 
+const MAX_ALERT_SELECTIONS = 10;
+// Arrival waves are fixed by the farm schedule.
+const ALERT_WAVE_TIMES = ["06:00", "09:00", "12:00", "15:00", "18:00"] as const;
+
 export type UpickAlertJoinPayload = {
   email: string;
   pass_type: WaitlistPassType;
   preferred_date: string | null;
+  name: string | null;
+  selections: { date: string; wave_time: string }[];
   turnstile_token: string;
 };
 
@@ -470,6 +476,39 @@ export function validateUpickAlertJoinPayload(
     if (!preferredDate) return invalid("Preferred date is invalid.");
   }
 
+  const selections: { date: string; wave_time: string }[] = [];
+  let name: string | null = null;
+  if (input.selections !== undefined && input.selections !== null) {
+    if (
+      !Array.isArray(input.selections) ||
+      input.selections.length > MAX_ALERT_SELECTIONS
+    ) {
+      return invalid(`Please choose up to ${MAX_ALERT_SELECTIONS} dates and times.`);
+    }
+    const seen = new Set<string>();
+    for (const entry of input.selections) {
+      const date = isRecord(entry) ? validateIsoDate(entry.date) : null;
+      const waveTime = isRecord(entry) ? entry.wave_time : null;
+      if (
+        !date || typeof waveTime !== "string" ||
+        !(ALERT_WAVE_TIMES as readonly string[]).includes(waveTime)
+      ) {
+        return invalid("A selected date or time is invalid.");
+      }
+      if (!seen.has(date + waveTime)) {
+        seen.add(date + waveTime);
+        selections.push({ date, wave_time: waveTime });
+      }
+    }
+    if (selections.length > 0) {
+      const guest = normalizeGuest({
+        guest_name: input.name,
+        guest_email: email,
+      });
+      if (!guest.ok) return invalid(guest.error);
+      name = guest.guestName;
+    }
+  }
   const turnstileToken = typeof input.turnstile_token === "string"
     ? input.turnstile_token.trim()
     : "";
@@ -482,6 +521,8 @@ export function validateUpickAlertJoinPayload(
       email,
       pass_type: passType,
       preferred_date: preferredDate,
+      name,
+      selections,
       turnstile_token: turnstileToken,
     },
   };

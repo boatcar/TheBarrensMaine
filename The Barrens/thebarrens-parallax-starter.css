@@ -12284,3 +12284,12 @@ body.blog-journal-page {
 .upick-alerts-status{min-height:1.2em;margin:0;font-size:.9rem}
 .upick-alerts-status.is-error{color:#9b2c1f}
 .upick-alerts-status.is-success{color:#228b49}
+.upick-alerts-lead{margin:0;font-size:1rem;line-height:1.45}
+.upick-alerts-lead strong{display:block;font-family:var(--font-heading);font-size:1.05rem;letter-spacing:.04em;text-transform:uppercase}
+.upick-alerts-label{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+.upick-alerts-picker{display:grid;grid-template-columns:1fr auto auto;gap:.5rem}
+.upick-alerts-picker select{width:auto}
+.upick-alerts-add{padding:0 1rem;border:1px solid #1f3a2a;border-radius:2px;background:#1f3a2a;color:#fff;font-family:var(--font-heading);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.upick-alerts-selections{display:flex;flex-wrap:wrap;gap:.4rem;margin:0;padding:0;list-style:none}
+.upick-alerts-selections li{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .75rem;border-radius:999px;background:#1f3a2a;color:#fff;font-size:.85rem}
+.upick-alerts-selections:not(:empty)+.upick-alerts-tag-row{display:none}

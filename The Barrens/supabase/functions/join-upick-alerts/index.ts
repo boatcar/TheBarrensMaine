@@ -144,6 +144,9 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: validation.error }, 400, origin);
   }
   const payload = validation.value;
+  if (payload.selections.some((entry) => !preferredDateIsInRange(entry.date))) {
+    return jsonResponse({ error: "A selected date is invalid." }, 400, origin);
+  }
   if (
     payload.preferred_date && !preferredDateIsInRange(payload.preferred_date)
   ) {
@@ -192,6 +195,34 @@ Deno.serve(async (request) => {
     );
   }
 
+  if (payload.selections.length > 0) {
+    const { error: queueError } = await supabase.from("waitlist").upsert(
+      payload.selections.map((entry) => ({
+        name: payload.name,
+        email: payload.email,
+        pass_type: payload.pass_type,
+        target_date: entry.date,
+        wave_time: entry.wave_time,
+      })),
+      {
+        onConflict: "email,pass_type,target_date,wave_time",
+        ignoreDuplicates: true,
+      },
+    );
+    if (queueError) {
+      console.error("Waitlist queue insert failed", { code: queueError.code });
+      return jsonResponse(
+        { error: "Waitlist signup could not be saved." },
+        500,
+        origin,
+      );
+    }
+    return jsonResponse({
+      success: true,
+      message:
+        "You're in the queue for each date and time you chose. We'll email you the moment a spot opens. Spots offered from the queue are held for you for up to 24 hours.",
+    }, 200, origin);
+  }
   let signup: { id: string; unsubscribe_token: string } | null = null;
   const { data: inserted, error } = await supabase
     .from("upick_alerts")

@@ -1903,31 +1903,6 @@ https://templatemo.com/tm-612-parallax-starter
                         waveOptions.appendChild(timeButton);
                     });
                 }
-                if (isSoldOut) {
-                    var waitlistKey = bookingState.type + ':' + waveStartsAt;
-                    if (activeWaitlist && activeWaitlist.key === waitlistKey) {
-                        waveOptions.appendChild(createWaitlistForm(
-                            waveStartsAt,
-                            bookingState.type
-                        ));
-                    } else {
-                        var waitlistButton = document.createElement('button');
-                        waitlistButton.type = 'button';
-                        waitlistButton.className = 'booking-waitlist-open';
-                        waitlistButton.textContent = 'Join Waitlist';
-                        waitlistButton.addEventListener('click', function () {
-                            activeWaitlist = {
-                                key: waitlistKey,
-                                formRenderedAt: Date.now(),
-                                turnstileToken: '',
-                                widgetId: null,
-                                submitting: false
-                            };
-                            renderBookingTimes();
-                        });
-                        waveOptions.appendChild(waitlistButton);
-                    }
-                }
                 wave.appendChild(waveOptions);
                 if (waveLabel === '6 PM' && !isPrivateBooked) {
                     sunsetSafety = document.createElement('p');
@@ -1991,12 +1966,14 @@ https://templatemo.com/tm-612-parallax-starter
 
         var alertsApi = window.THE_BARRENS_UPICK_ALERTS_API || '';
         var alertsDialog = document.getElementById('upickAlertsDialog');
-        var alertsState = { date: null, widgetId: null, token: '' };
+        var alertsState = { selections: [], widgetId: null, token: '' };
+        var MAX_ALERT_SELECTIONS = 10;
+        var ALERT_WAVE_LABELS = { '06:00': '6 AM', '09:00': '9 AM', '12:00': '12 PM', '15:00': '3 PM', '18:00': '6 PM' };
 
         function formatAlertTagDate(isoDate) {
             return new Date(isoDate + 'T12:00:00-04:00').toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'long',
+                weekday: 'short',
+                month: 'short',
                 day: 'numeric',
                 year: 'numeric',
                 timeZone: 'America/New_York'
@@ -2005,26 +1982,50 @@ https://templatemo.com/tm-612-parallax-starter
 
         function renderAlertsTag() {
             var tag = document.getElementById('upickAlertsTag');
-            tag.textContent = '';
-            if (!alertsState.date) {
-                tag.textContent = 'Any available date';
-                return;
-            }
-            var label = document.createElement('span');
-            var remove = document.createElement('button');
-            label.textContent = 'Date: ' + formatAlertTagDate(alertsState.date);
-            remove.type = 'button';
-            remove.className = 'upick-alerts-tag-remove';
-            remove.setAttribute('aria-label', 'Remove date, alert for any available date');
-            remove.innerHTML = '&times;';
-            remove.addEventListener('click', function () {
-                alertsState.date = null;
-                renderAlertsTag();
+            var list = document.getElementById('upickAlertsSelections');
+            tag.textContent = alertsState.selections.length ? '' : 'Any available date';
+            list.textContent = '';
+            alertsState.selections.forEach(function (entry, index) {
+                var item = document.createElement('li');
+                var label = document.createElement('span');
+                var remove = document.createElement('button');
+                label.textContent = formatAlertTagDate(entry.date) + ' \u00b7 ' + ALERT_WAVE_LABELS[entry.wave_time];
+                remove.type = 'button';
+                remove.className = 'upick-alerts-tag-remove';
+                remove.setAttribute('aria-label', 'Remove ' + label.textContent);
+                remove.innerHTML = '&times;';
+                remove.addEventListener('click', function () {
+                    alertsState.selections.splice(index, 1);
+                    renderAlertsTag();
+                });
+                item.appendChild(label);
+                item.appendChild(remove);
+                list.appendChild(item);
             });
-            tag.appendChild(label);
-            tag.appendChild(remove);
         }
 
+        function addAlertSelection() {
+            var status = document.getElementById('upickAlertsStatus');
+            var date = document.getElementById('upickAlertsDate').value;
+            var waveTime = document.getElementById('upickAlertsWave').value;
+            status.classList.remove('is-error', 'is-success');
+            status.textContent = '';
+            if (!date) {
+                status.textContent = 'Choose a date to add.';
+                status.classList.add('is-error');
+                return;
+            }
+            if (alertsState.selections.length >= MAX_ALERT_SELECTIONS) {
+                status.textContent = 'You can add up to ' + MAX_ALERT_SELECTIONS + ' dates and times.';
+                status.classList.add('is-error');
+                return;
+            }
+            var exists = alertsState.selections.some(function (entry) {
+                return entry.date === date && entry.wave_time === waveTime;
+            });
+            if (!exists) alertsState.selections.push({ date: date, wave_time: waveTime });
+            renderAlertsTag();
+        }
         function resetAlertsTurnstile() {
             alertsState.token = '';
             if (window.turnstile && alertsState.widgetId !== null) {
@@ -2037,7 +2038,10 @@ https://templatemo.com/tm-612-parallax-starter
             var status = document.getElementById('upickAlertsStatus');
             var container = document.getElementById('upickAlertsTurnstile');
             var submit = document.getElementById('upickAlertsSubmit');
-            alertsState.date = isoDate || null;
+            alertsState.selections = [];
+            var dateInput = document.getElementById('upickAlertsDate');
+            dateInput.min = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+            dateInput.value = isoDate || '';
             document.getElementById('upickAlertsType').value = passType === 'private' ? 'private' : 'standard';
             status.textContent = '';
             status.classList.remove('is-error', 'is-success');
@@ -2085,6 +2089,7 @@ https://templatemo.com/tm-612-parallax-starter
             document.getElementById('upickAlertsOpen').addEventListener('click', function () {
                 openUpickAlerts(bookingState.type, null);
             });
+            document.getElementById('upickAlertsAdd').addEventListener('click', addAlertSelection);
             document.getElementById('upickAlertsClose').addEventListener('click', function () {
                 alertsDialog.close();
             });
@@ -2100,6 +2105,13 @@ https://templatemo.com/tm-612-parallax-starter
                     status.textContent = 'Please enter a valid email address.';
                     status.classList.add('is-error');
                     email.focus();
+                    return;
+                }
+                var alertName = document.getElementById('upickAlertsName').value.trim();
+                if (alertsState.selections.length && !alertName) {
+                    status.textContent = 'Please enter your name so we can queue you.';
+                    status.classList.add('is-error');
+                    document.getElementById('upickAlertsName').focus();
                     return;
                 }
                 if (!alertsState.token) {
@@ -2120,7 +2132,8 @@ https://templatemo.com/tm-612-parallax-starter
                     body: JSON.stringify({
                         email: address,
                         pass_type: document.getElementById('upickAlertsType').value,
-                        preferred_date: alertsState.date,
+                        name: alertName,
+                        selections: alertsState.selections,
                         turnstile_token: alertsState.token,
                         website_url: document.getElementById('upickAlertsWebsite').value
                     })
@@ -2130,6 +2143,8 @@ https://templatemo.com/tm-612-parallax-starter
                         status.textContent = data.message || "You're on the list.";
                         status.classList.add('is-success');
                         form.reset();
+                        alertsState.selections = [];
+                        renderAlertsTag();
                         alertsState.token = '';
                     });
                 }).catch(function (error) {
