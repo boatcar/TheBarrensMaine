@@ -22,6 +22,9 @@ const TURNSTILE_ACTION = "upick_alerts";
 const IP_LIMIT = { maxHits: 10, window: "15 minutes" };
 const EMAIL_LIMIT = { maxHits: 5, window: "1 hour" };
 const MAX_DAYS_AHEAD = 730;
+// Season window for queue selections; update each season.
+const SEASON_START = "2027-08-01";
+const SEASON_END = "2027-08-31";
 const SUCCESS_MESSAGE =
   "You're on the list. We'll email you when spots open. Alerts are first-come, first-served and don't hold a spot.";
 const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").trim();
@@ -144,8 +147,13 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: validation.error }, 400, origin);
   }
   const payload = validation.value;
-  if (payload.selections.some((entry) => !preferredDateIsInRange(entry.date))) {
-    return jsonResponse({ error: "A selected date is invalid." }, 400, origin);
+  if (
+    payload.selections.some((entry) =>
+      entry.date < SEASON_START || entry.date > SEASON_END ||
+      new Date(entry.date + "T12:00:00Z").getUTCDay() === 0
+    )
+  ) {
+    return jsonResponse({ error: "Please choose Monday through Saturday in August 2027." }, 400, origin);
   }
   if (
     payload.preferred_date && !preferredDateIsInRange(payload.preferred_date)

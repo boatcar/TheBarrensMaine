@@ -1968,6 +1968,8 @@ https://templatemo.com/tm-612-parallax-starter
         var alertsDialog = document.getElementById('upickAlertsDialog');
         var alertsState = { selections: [], widgetId: null, token: '' };
         var MAX_ALERT_SELECTIONS = 10;
+        // Season window for waitlist picks; update each season.
+        var ALERT_SEASON = { start: '2027-08-01', end: '2027-08-31', label: 'August 2027' };
         var ALERT_WAVE_LABELS = { '06:00': '6 AM', '09:00': '9 AM', '12:00': '12 PM', '15:00': '3 PM', '18:00': '6 PM' };
 
         function formatAlertTagDate(isoDate) {
@@ -2015,6 +2017,11 @@ https://templatemo.com/tm-612-parallax-starter
                 status.classList.add('is-error');
                 return;
             }
+            if (date < ALERT_SEASON.start || date > ALERT_SEASON.end || new Date(date + 'T12:00:00Z').getUTCDay() === 0) {
+                status.textContent = 'Choose a Monday through Saturday in ' + ALERT_SEASON.label + '.';
+                status.classList.add('is-error');
+                return;
+            }
             if (alertsState.selections.length >= MAX_ALERT_SELECTIONS) {
                 status.textContent = 'You can add up to ' + MAX_ALERT_SELECTIONS + ' dates and times.';
                 status.classList.add('is-error');
@@ -2040,7 +2047,8 @@ https://templatemo.com/tm-612-parallax-starter
             var submit = document.getElementById('upickAlertsSubmit');
             alertsState.selections = [];
             var dateInput = document.getElementById('upickAlertsDate');
-            dateInput.min = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+            dateInput.min = ALERT_SEASON.start;
+            dateInput.max = ALERT_SEASON.end;
             dateInput.value = isoDate || '';
             document.getElementById('upickAlertsType').value = passType === 'private' ? 'private' : 'standard';
             status.textContent = '';
