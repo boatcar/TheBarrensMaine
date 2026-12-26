@@ -13,6 +13,7 @@ import {
 } from "../_shared/validation.ts";
 import {
   buildConfirmationEmail,
+  buildQueueEmail,
   sendEmail,
   siteUrl,
 } from "../_shared/upick-alerts.ts";
@@ -21,6 +22,13 @@ const ALLOWED_METHODS = "POST, OPTIONS";
 const TURNSTILE_ACTION = "upick_alerts";
 const IP_LIMIT = { maxHits: 10, window: "15 minutes" };
 const EMAIL_LIMIT = { maxHits: 5, window: "1 hour" };
+const WAVE_LABELS: Record<string, string> = {
+  "06:00": "6 AM",
+  "09:00": "9 AM",
+  "12:00": "12 PM",
+  "15:00": "3 PM",
+  "18:00": "6 PM",
+};
 const MAX_DAYS_AHEAD = 730;
 // Season window for queue selections; update each season.
 const SEASON_START = "2027-08-01";
@@ -225,10 +233,42 @@ Deno.serve(async (request) => {
         origin,
       );
     }
-    return jsonResponse({
+    try {
+      const entries = [];
+      for (const entry of payload.selections) {
+        const { data: rows, error: rowsError } = await supabase
+          .from("waitlist")
+          .select("email")
+          .eq("pass_type", payload.pass_type)
+          .eq("target_date", entry.date)
+          .eq("wave_time", entry.wave_time)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true });
+        if (rowsError || !rows) throw rowsError ?? new Error("no rows");
+        const index = rows.findIndex((row) => row.email === payload.email);
+        entries.push({
+          date: entry.date,
+          waveLabel: WAVE_LABELS[entry.wave_time] ?? entry.wave_time,
+          position: index + 1,
+          total: rows.length,
+        });
+      }
+      const sent = await sendEmail(
+        buildQueueEmail(
+          payload.email,
+          payload.name ?? "there",
+          payload.pass_type,
+          entries,
+        ),
+        `waitlist-queue-${await hashBucketKey("queue-email", payload.email + JSON.stringify(entries), rateLimitSalt)}-${Date.now()}`,
+      );
+      if (!sent) console.error("Queue position email was not sent");
+    } catch (queueEmailError) {
+      console.error("Queue position email failed", queueEmailError);
+    }    return jsonResponse({
       success: true,
       message:
-        "You're in the queue for each date and time you chose. We'll email you the moment a spot opens. Spots offered from the queue are held for you for up to 24 hours.",
+        "You're in the queue for each date and time you chose. We've emailed you your place in line for each one.",
     }, 200, origin);
   }
   let signup: { id: string; unsubscribe_token: string } | null = null;

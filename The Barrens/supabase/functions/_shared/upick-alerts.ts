@@ -128,6 +128,39 @@ export function buildAvailabilityEmail(
   };
 }
 
+export type QueuePosition = {
+  date: string;
+  waveLabel: string;
+  position: number;
+  total: number;
+};
+
+export function buildQueueEmail(
+  email: string,
+  name: string,
+  passType: AlertPassType,
+  entries: QueuePosition[],
+): AlertEmail {
+  const label = passTypeLabel(passType);
+  const lines = entries.map((entry) =>
+    `${formatAlertDate(entry.date)}, ${entry.waveLabel}: #${entry.position} in line (${entry.total} waiting)`
+  );
+  const intro = `Hi ${name}, you're in the queue for the ${label}. Here is your place in line for each date and time you chose:`;
+  const outro =
+    "When a spot opens, the first person in line is emailed first and has 24 hours to book it. If they pass or the time runs out, it moves to the next person. We'll email you when it's your turn. To leave a queue, just reply to this email.";
+  return {
+    to: email,
+    subject: `Your place in line: ${label} at The Barrens`,
+    text: `${intro}\n\n${lines.join("\n")}\n\n${outro}\n\nThe Barrens`,
+    html: `<p>${escapeHtml(intro)}</p><ul>${
+      entries.map((entry) =>
+        `<li><strong>${
+          escapeHtml(formatAlertDate(entry.date))
+        }, ${escapeHtml(entry.waveLabel)}</strong>: #${entry.position} in line (${entry.total} waiting)</li>`
+      ).join("")
+    }</ul><p>${escapeHtml(outro)}</p><p>The Barrens</p>`,
+  };
+}
 function resendBody(message: AlertEmail) {
   return {
     from: resendFromEmail,
