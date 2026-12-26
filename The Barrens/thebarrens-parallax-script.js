@@ -1767,7 +1767,7 @@ https://templatemo.com/tm-612-parallax-starter
 
             timeFieldset.disabled = false;
             timePrompt.textContent = bookingState.type === 'private'
-                ? 'THE PRIVATE BARRENS PASS RESERVES THE ENTIRE TWO HOUR WINDOW FOR ONE VEHICLE: UP TO FIVE ADULTS PLUS CHILDREN UNDER 13, EIGHT GUESTS TOTAL'
+                ? 'THE PRIVATE BARRENS PASS RESERVES THE ENTIRE TWO HOUR WINDOW FOR ONE PARTY: UP TO FIVE ADULTS PLUS CHILDREN UNDER 13, EIGHT GUESTS TOTAL'
                 : 'Four arrival times are offered within each two hour field access window, one car per time slot.';
 
             slots.forEach(function (slot) {
