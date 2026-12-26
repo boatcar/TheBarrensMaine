@@ -9837,42 +9837,6 @@ body.blog-journal-page {
     background: #1d261f;
 }
 
-/* The existing gold extends rightward across the form, then pulls back to reveal the fields. */
-.booking-waitlist-form {
-    position: relative;
-    overflow: hidden;
-}
-
-.booking-waitlist-form::after {
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    background: var(--barrens-gold);
-    content: "";
-    pointer-events: none;
-    animation: waitlist-gold-extend 720ms cubic-bezier(0.65, 0, 0.25, 1) both;
-}
-
-.booking-waitlist-form > * {
-    animation: waitlist-form-fade 240ms ease-out 360ms both;
-}
-
-@keyframes waitlist-gold-extend {
-    0% { clip-path: inset(0 100% 0 0); }
-    45% { clip-path: inset(0 0 0 0); }
-    55% { clip-path: inset(0 0 0 0); }
-    100% { clip-path: inset(0 0 0 100%); }
-}
-
-@keyframes waitlist-form-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .booking-waitlist-form::after { display: none; }
-    .booking-waitlist-form > * { animation: none; }
-}
 .booking-waitlist-form > strong {
     font-family: var(--font-heading);
     font-size: 17px;
