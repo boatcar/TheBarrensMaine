@@ -914,6 +914,7 @@ https://templatemo.com/tm-612-parallax-starter
         var privateExperiencePrice = bookingForm.querySelector('[data-booking-type="private"] strong');
         var vehicleButtons = bookingForm.querySelectorAll('[data-booking-vehicle]');
         var vehicleNote = document.getElementById('bookingVehicleNote');
+        var vehicleGroup = document.getElementById('bookingVehicleGroup');
         var counterButtons = bookingForm.querySelectorAll('[data-counter]');
         var guestLimitNote = document.getElementById('bookingGuestLimit');
         var adultsOutput = document.getElementById('bookingAdults');
@@ -1244,6 +1245,27 @@ https://templatemo.com/tm-612-parallax-starter
             return bookingState.vehicleType === 'car' ? 5 : 8;
         }
 
+        function needsVehicle() {
+            return bookingState.type !== 'private';
+        }
+
+        // Trim children first, then adults, so the party always fits the current cap.
+        function clampParty() {
+            var limit = getGuestLimit();
+            if (bookingState.type === 'private' && bookingState.adults > 5) {
+                bookingState.adults = 5;
+            }
+            var excess = bookingState.adults + bookingState.children - limit;
+            if (excess > 0) {
+                var fromChildren = Math.min(excess, bookingState.children);
+                bookingState.children -= fromChildren;
+                excess -= fromChildren;
+            }
+            if (excess > 0) {
+                bookingState.adults = Math.max(1, bookingState.adults - excess);
+            }
+        }
+
         function getTierType() {
             if (bookingState.type === 'standard') {
                 return 'standard';
@@ -1390,7 +1412,7 @@ https://templatemo.com/tm-612-parallax-starter
 
         function isBookingReady() {
             return Boolean(bookingState.slotId
-                && bookingState.vehicleType
+                && (!needsVehicle() || bookingState.vehicleType)
                 && customerName.value.trim() && customerEmail.validity.valid
                 && contactPostalCode.validity.valid
                 && cardholderName.value.trim() && cardholderName.validity.valid
@@ -1437,9 +1459,10 @@ https://templatemo.com/tm-612-parallax-starter
             }
             if (vehicleNote) {
                 vehicleNote.textContent = bookingState.type === 'private'
-                    ? 'Private Passes allow up to four passenger vehicles. Choose the primary vehicle below.'
-                    : 'One vehicle per reservation. Every guest must fit in that vehicle with a seat belt.';
+                    ? 'Private Passes include up to four passenger vehicles. Just let us know your party size below.'
+                    : 'One passenger vehicle per reservation. Select your vehicle type and party size below.';
             }
+            if (vehicleGroup) vehicleGroup.hidden = !needsVehicle();
 
             vehicleButtons.forEach(function (button) {
                 var vehicleLimit = bookingState.type === 'private'
@@ -1452,10 +1475,10 @@ https://templatemo.com/tm-612-parallax-starter
                 partyParts.push(pluralize(bookingState.children, 'child', 'children'));
             }
 
-            if (!bookingState.vehicleType) {
+            if (bookingState.type === 'private') {
+                guestLimitNote.textContent = 'The Barrens Private Pass allows up to five adults, plus children under 13, for eight guests total.';
+            } else if (!bookingState.vehicleType) {
                 guestLimitNote.textContent = 'Choose the vehicle your party will arrive in.';
-            } else if (bookingState.type === 'private') {
-                guestLimitNote.textContent = 'The Barrens Private Pass is one vehicle with up to five adults, plus children under 13, for eight guests total.';
             } else if (bookingState.vehicleType === 'car') {
                 guestLimitNote.textContent = 'Car reservations allow up to five guests.';
             } else {
@@ -1496,7 +1519,7 @@ https://templatemo.com/tm-612-parallax-starter
             reviewTotal.textContent = formattedTotal;
             paymentTotal.textContent = formattedTotal;
             var showFieldMessages = validationAttempted
-                || Boolean(bookingState.slotId && bookingState.vehicleType
+                || Boolean(bookingState.slotId && (!needsVehicle() || bookingState.vehicleType)
                     && cardholderName.value.trim() && squareCard && turnstileToken);
             var nameIsMissing = showFieldMessages && !customerName.value.trim();
             var emailIsMissing = showFieldMessages && !customerEmail.value.trim();
@@ -1535,7 +1558,7 @@ https://templatemo.com/tm-612-parallax-starter
             var missing = [];
             if (!bookingState.day) missing.push('choose a reservation date');
             if (!bookingState.slotId) missing.push('choose an arrival time');
-            if (!bookingState.vehicleType) missing.push('choose a vehicle');
+            if (needsVehicle() && !bookingState.vehicleType) missing.push('choose a vehicle');
             if (!customerName.value.trim()) missing.push('enter the reservation or party name');
             if (!customerEmail.value.trim()) {
                 missing.push('enter your email address');
@@ -2321,6 +2344,7 @@ https://templatemo.com/tm-612-parallax-starter
         experienceButtons.forEach(function (button) {
             button.addEventListener('click', function () {
                 bookingState.type = button.getAttribute('data-booking-type');
+                clampParty();
                 bookingState.day = null;
                 bookingState.time = null;
                 bookingState.slotId = null;
@@ -2343,6 +2367,7 @@ https://templatemo.com/tm-612-parallax-starter
         vehicleButtons.forEach(function (button) {
             button.addEventListener('click', function () {
                 bookingState.vehicleType = button.getAttribute('data-booking-vehicle');
+                clampParty();
                 previewMessage.textContent = '';
                 vehicleButtons.forEach(function (option) {
                     var isSelected = option === button;
@@ -2401,7 +2426,7 @@ https://templatemo.com/tm-612-parallax-starter
                     tier_type: getTierType(),
                     adult_count: bookingState.adults,
                     child_count: bookingState.children,
-                    vehicle_type: bookingState.vehicleType,
+                    vehicle_type: needsVehicle() ? bookingState.vehicleType : 'unspecified',
                     guest_name: customerName.value.trim(),
                     guest_email: customerEmail.value.trim(),
                     guest_postal_code: contactPostalCode.value.trim() || null,

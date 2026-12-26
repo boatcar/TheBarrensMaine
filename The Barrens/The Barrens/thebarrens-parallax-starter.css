@@ -12293,3 +12293,4 @@ body.blog-journal-page {
 .upick-alerts-selections{display:flex;flex-wrap:wrap;gap:.4rem;margin:0;padding:0;list-style:none}
 .upick-alerts-selections li{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .75rem;border-radius:999px;background:#1f3a2a;color:#fff;font-size:.85rem}
 .upick-alerts-selections:not(:empty)+.upick-alerts-tag-row{display:none}
+.booking-vehicle-group[hidden]{display:none}
