@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { processReservationEmailOutbox } from "../_shared/reservation-email-outbox.ts";
-import { processRelinquishRefunds } from "../_shared/manage-pass.ts";
+import { processRelinquishRefunds, processWaitlistClaims } from "../_shared/manage-pass.ts";
 
 const SQUARE_API_VERSION = "2026-09-16";
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -262,6 +262,8 @@ Deno.serve(async (request) => {
       console.error("Relinquish refund processing failed", error);
       return { refunded: 0, failed: 0 };
     });
+
+    await processWaitlistClaims();
 
     const emailResult = await processReservationEmailOutbox(supabase, {
       resendApiKey,

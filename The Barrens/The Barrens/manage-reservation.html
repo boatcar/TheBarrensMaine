@@ -28,6 +28,15 @@
                 </form>
             </div>
 
+            <div id="waitlistPanel" hidden>
+                <h2>Your waitlist spot</h2>
+                <p>You&rsquo;re first in line. This spot is held for you until the time below; after that it moves to the next person on the waitlist.</p>
+                <dl id="waitlistDetails"></dl>
+                <p><a class="button" id="waitlistBook" href="reservations.html">BOOK THIS SPOT</a></p>
+                <p class="fine">Book with the same email address this waitlist notice was sent to.</p>
+                <div class="turnstile-slot" id="waitlistTurnstile"></div>
+                <button type="button" id="waitlistForfeit" class="secondary">PASS ON THIS SPOT</button>
+            </div>
             <div id="claimPanel" hidden>
                 <h2>Claim this pass</h2>
                 <dl id="claimDetails"></dl>
@@ -99,7 +108,7 @@
         <button type="button" id="offerDismiss" class="secondary">KEEP MY PASS</button>
     </dialog>
 
-    <script src="reservation-config.js?v=6"></script>
-    <script src="manage-reservation.js?v=3"></script>
+    <script src="reservation-config.js?v=7"></script>
+    <script src="manage-reservation.js?v=4"></script>
 </body>
 </html>

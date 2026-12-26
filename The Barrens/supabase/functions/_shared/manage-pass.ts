@@ -351,6 +351,64 @@ export async function trySend(message: AlertEmail, key: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Waitlist queue worker. Advances every offered spot to the next person in
+// line (expiring lapsed 24-hour windows) and emails each new claimant once.
+// ---------------------------------------------------------------------------
+
+type PendingWaitlistClaim = {
+  claim_id: string;
+  token: string;
+  email: string;
+  name: string | null;
+  experience: string;
+  wave_starts_at: string;
+  expires_at: string;
+};
+
+export async function processWaitlistClaims() {
+  const result = { advanced: 0, emailed: 0 };
+  try {
+    const advanced = await supabase.rpc("advance_all_waitlist_queues");
+    if (advanced.error) console.error("advance waitlist failed", advanced.error.code);
+    else result.advanced = Number(advanced.data) || 0;
+
+    const { data, error } = await supabase.rpc("get_pending_waitlist_claim_emails");
+    if (error) {
+      console.error("waitlist claim emails failed", error.code);
+      return result;
+    }
+    for (const claim of (data ?? []) as PendingWaitlistClaim[]) {
+      const sent = await trySend(
+        simpleEmail(
+          claim.email,
+          `You're first in line for a ${passLabel(claim.experience)}`,
+          [
+            `${claim.name ? `Hi ${claim.name}, a` : "A"} spot opened for ${
+              formatMaineDateTime(claim.wave_starts_at)
+            } and you're first in line on the waitlist.`,
+            `It's reserved for you until ${
+              formatMaineDateTime(claim.expires_at)
+            }. Book it with this same email address, or pass on it and the next person in line is notified. If the time runs out, the spot moves on automatically.`,
+          ],
+          {
+            url: `${siteUrl}/manage?waitlist=${encodeURIComponent(claim.token)}`,
+            label: "Claim this spot",
+          },
+        ),
+        `waitlist-claim-${claim.claim_id}`,
+      );
+      if (sent) {
+        await supabase.rpc("mark_waitlist_claim_emailed", { p_claim_id: claim.claim_id });
+        result.emailed += 1;
+      }
+    }
+  } catch (error) {
+    console.error("Waitlist claim worker failed", error);
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
 // Relinquish refund worker. Buyer B's payment has settled; Buyer A's full
 // refund is issued here with a deterministic idempotency key, so it is safe to
 // run from both the webhook and the reconcile worker. A failure never touches

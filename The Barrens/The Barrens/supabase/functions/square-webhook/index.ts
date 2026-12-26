@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { processReservationEmailOutbox } from "../_shared/reservation-email-outbox.ts";
+import { processRelinquishRefunds, processWaitlistClaims } from "../_shared/manage-pass.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -267,6 +268,19 @@ Deno.serve(async (request) => {
       await reconcilePayment(event);
     } else {
       await reconcileRefund(event);
+    }
+
+    try {
+      await processRelinquishRefunds();
+      await processWaitlistClaims();
+    } catch (refundError) {
+      // The swap is already committed; the reconcile worker retries refunds.
+      console.error("Relinquish refund processing failed", {
+        eventId,
+        message: refundError instanceof Error
+          ? refundError.message
+          : "Unknown error",
+      });
     }
 
     try {

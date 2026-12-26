@@ -2206,6 +2206,38 @@ https://templatemo.com/tm-612-parallax-starter
             return true;
         }
 
+        // A waitlist notice locks one spot to its recipient, so the public
+        // availability hides it; merge it back in for them.
+        var waitlistToken = new URLSearchParams(window.location.search).get('waitlist') || '';
+        function mergeWaitlistSlot() {
+            var manageApi = window.THE_BARRENS_MANAGE_API || {};
+            if (!waitlistToken || !manageApi.waitlistStatus) {
+                return Promise.resolve();
+            }
+            return fetch(manageApi.waitlistStatus, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ token: waitlistToken })
+            }).then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (claim) {
+                if (!claim || !claim.active || !claim.slot_id) {
+                    return;
+                }
+                var present = bookingState.slots.some(function (slot) {
+                    return slot.id === claim.slot_id;
+                });
+                if (!present) {
+                    bookingState.slots.push({
+                        id: claim.slot_id,
+                        starts_at: claim.starts_at,
+                        wave_starts_at: claim.wave_starts_at,
+                        experience: claim.experience,
+                        released: true
+                    });
+                }
+            }).catch(function () {});
+        }
         function loadAvailability() {
             if (!reservationApi) {
                 if (useLocalPreviewAvailability()) {
@@ -2228,6 +2260,9 @@ https://templatemo.com/tm-612-parallax-starter
                 })
                 .then(function (data) {
                     bookingState.slots = Array.isArray(data.slots) ? data.slots : [];
+                    return mergeWaitlistSlot().then(function () { return data; });
+                })
+                .then(function (data) {
                     bookingState.privateBookedWaves = Array.isArray(data.privateBookedWaves)
                         ? data.privateBookedWaves
                         : [];

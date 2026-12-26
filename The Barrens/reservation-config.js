@@ -22,5 +22,7 @@ window.THE_BARRENS_TURNSTILE = {
 	claimTransfer: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/claim-transfer',
 	offerToWaitlist: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/offer-to-waitlist',
 	withdrawOffer: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/withdraw-waitlist-offer',
+	waitlistStatus: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/waitlist-claim-status',
+	waitlistForfeit: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/forfeit-waitlist-claim',
 	refund: 'https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/reservation-management'
 };

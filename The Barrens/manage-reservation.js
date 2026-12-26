@@ -7,6 +7,7 @@
     var hashParams = new URLSearchParams(window.location.hash.slice(1));
     var token = params.get("token") || hashParams.get("token") || "";
     var claim = params.get("claim") || "";
+    var waitlist = params.get("waitlist") || "";
     var message = document.getElementById("manageMessage");
     var widgets = {};
     var turnstileReady = null;
@@ -15,7 +16,7 @@
 
     function $(id) { return document.getElementById(id); }
 
-    if (token || claim) {
+    if (token || claim || waitlist) {
         window.history.replaceState(null, "", window.location.pathname);
     }
 
@@ -303,7 +304,52 @@
         }).catch(function (error) { setMessage(error.message, "error"); });
     });
 
+    $("waitlistForfeit").addEventListener("click", function () {
+        post(api.waitlistForfeit, { token: waitlist }, "waitlistTurnstile").then(function () {
+            $("waitlistPanel").hidden = true;
+            setMessage("You passed on this spot. The next person on the waitlist has been notified.", "success");
+        }).catch(function (error) { setMessage(error.message, "error"); });
+    });
+
+    function initWaitlist() {
+        $("manageTitle").textContent = "Your waitlist spot";
+        fetch(api.waitlistStatus, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ token: waitlist })
+        }).then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (data) {
+                if (!response.ok) throw new Error(data.error || "This waitlist link is invalid or has expired.");
+                return data;
+            });
+        }).then(function (r) {
+            if (!r.active) {
+                setMessage(r.claim_status === "claimed"
+                    ? "This spot has been booked."
+                    : "This spot is no longer reserved for you. It may still be available to book on a first-come basis.", "error");
+                return;
+            }
+            setMessage("");
+            [["Experience", passName(r)], ["Arrival", formatDate(r.wave_starts_at)], ["Reserved for you until", formatDate(r.expires_at)]]
+                .forEach(function (row) {
+                    var div = document.createElement("div");
+                    var dt = document.createElement("dt");
+                    var dd = document.createElement("dd");
+                    dt.textContent = row[0];
+                    dd.textContent = row[1];
+                    div.appendChild(dt);
+                    div.appendChild(dd);
+                    $("waitlistDetails").appendChild(div);
+                });
+            $("waitlistBook").href = "reservations.html?experience=" + encodeURIComponent(r.experience) +
+                "&waitlist=" + encodeURIComponent(waitlist);
+            $("waitlistPanel").hidden = false;
+            mountTurnstile("waitlistTurnstile", "manage_pass");
+        }).catch(function (error) { setMessage(error.message, "error"); });
+    }
+
     function init() {
+        if (waitlist) { initWaitlist(); return; }
         if (claim) {
             $("manageTitle").textContent = "Claim a pass";
             fetchStatus({ claim: claim }).then(function (r) {

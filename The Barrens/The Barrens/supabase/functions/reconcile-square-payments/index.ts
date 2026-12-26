@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { processReservationEmailOutbox } from "../_shared/reservation-email-outbox.ts";
+import { processRelinquishRefunds, processWaitlistClaims } from "../_shared/manage-pass.ts";
 
 const SQUARE_API_VERSION = "2026-09-16";
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -257,6 +258,13 @@ Deno.serve(async (request) => {
       if (await reconcileRefund(refund)) refundsReconciled += 1;
     }
 
+    const relinquishResult = await processRelinquishRefunds().catch((error) => {
+      console.error("Relinquish refund processing failed", error);
+      return { refunded: 0, failed: 0 };
+    });
+
+    await processWaitlistClaims();
+
     const emailResult = await processReservationEmailOutbox(supabase, {
       resendApiKey,
       resendFromEmail,
@@ -287,6 +295,8 @@ Deno.serve(async (request) => {
         payments_reconciled: reconciledCount,
         refunds_scanned: refundById.size,
         refunds_reconciled: refundsReconciled,
+        relinquish_refunds: relinquishResult.refunded,
+        relinquish_refund_failures: relinquishResult.failed,
         emails_sent: emailResult.sent,
         email_failures: emailResult.failed,
         reservations_scanned: reservations.length,
