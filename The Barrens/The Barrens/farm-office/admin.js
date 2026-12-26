@@ -123,7 +123,8 @@
   }
 
   function isCheckInEligible(reservation) {
-    return reservation.status === "confirmed" &&
+    return (reservation.status === "confirmed" ||
+      reservation.status === "offered_to_waitlist") &&
       reservation.payment_status === "paid";
   }
 
