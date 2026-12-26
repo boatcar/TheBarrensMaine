@@ -9837,28 +9837,31 @@ body.blog-journal-page {
     background: #1d261f;
 }
 
-/* Opening the waitlist form sweeps the gold panel and the form out to the right. */
-.booking-time-wave.is-private-booked:has(.booking-waitlist-form)::before {
-    transform-origin: left center;
-    animation: waitlist-gold-sweep 520ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+/* The existing gold extends rightward across the form, then pulls back to reveal the fields. */
+.booking-waitlist-form {
+    position: relative;
+    overflow: hidden;
 }
 
-.booking-waitlist-form {
-    animation: waitlist-form-reveal 520ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+.booking-waitlist-form::after {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: var(--barrens-gold);
+    content: "";
+    pointer-events: none;
+    animation: waitlist-gold-extend 720ms cubic-bezier(0.65, 0, 0.25, 1) both;
 }
 
 .booking-waitlist-form > * {
-    animation: waitlist-form-fade 360ms ease-out 200ms both;
+    animation: waitlist-form-fade 240ms ease-out 360ms both;
 }
 
-@keyframes waitlist-gold-sweep {
-    from { transform: scaleX(0); }
-    to { transform: scaleX(1); }
-}
-
-@keyframes waitlist-form-reveal {
-    from { clip-path: inset(0 100% 0 0); }
-    to { clip-path: inset(0 0 0 0); }
+@keyframes waitlist-gold-extend {
+    0% { clip-path: inset(0 100% 0 0); }
+    45% { clip-path: inset(0 0 0 0); }
+    55% { clip-path: inset(0 0 0 0); }
+    100% { clip-path: inset(0 0 0 100%); }
 }
 
 @keyframes waitlist-form-fade {
@@ -9867,11 +9870,8 @@ body.blog-journal-page {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .booking-time-wave.is-private-booked:has(.booking-waitlist-form)::before,
-    .booking-waitlist-form,
-    .booking-waitlist-form > * {
-        animation: none;
-    }
+    .booking-waitlist-form::after { display: none; }
+    .booking-waitlist-form > * { animation: none; }
 }
 .booking-waitlist-form > strong {
     font-family: var(--font-heading);
