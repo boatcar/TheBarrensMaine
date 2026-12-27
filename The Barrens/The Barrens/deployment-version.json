@@ -1,9 +1,0 @@
-{
-  "release": "reservation-management-2026-12",
-  "includes": [
-    "standalone-reservations",
-    "protected-farm-office",
-    "guest-reservation-management",
-    "security-headers"
-  ]
-}
