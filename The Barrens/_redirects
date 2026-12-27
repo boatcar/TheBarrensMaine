@@ -3,3 +3,7 @@
 /admin/ /farm-office/index.html 200
 /manage /manage-reservation.html 200
 /manage/ /manage-reservation.html 200
+
+# The home page lives at the root.
+/welcomehome.html / 301
+/welcomehome / 301
