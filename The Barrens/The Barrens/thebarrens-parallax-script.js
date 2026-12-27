@@ -1422,7 +1422,7 @@ https://templatemo.com/tm-612-parallax-starter
             });
         }
 
-        function isBookingReady() {
+        function isBookingReady(skipCardState) {
             return Boolean(bookingState.slotId
                 && (!needsVehicle() || bookingState.vehicleType)
                 && customerName.value.trim() && customerEmail.validity.valid
@@ -1430,10 +1430,10 @@ https://templatemo.com/tm-612-parallax-starter
                 && contactPostalCode.validity.valid
                 && cardholderName.value.trim() && cardholderName.validity.valid
                 && squareCard && squarePayments
-                && squareCardFieldValidity.cardNumber
+                && (skipCardState || (squareCardFieldValidity.cardNumber
                 && squareCardFieldValidity.expirationDate
                 && squareCardFieldValidity.cvv
-                && squareCardFieldValidity.postalCode
+                && squareCardFieldValidity.postalCode))
                 && turnstileToken
                 && (bookingState.type !== 'private' || privateTermsCheck.checked))
                 && !bookingState.completed
@@ -1571,7 +1571,12 @@ https://templatemo.com/tm-612-parallax-starter
             previewSubmit.classList.toggle('is-ready', bookingIsReady);
             previewSubmit.disabled = bookingState.submitting || bookingState.completed;
             if (validationAttempted && !bookingState.submitting && !bookingState.completed) {
-                previewMessage.textContent = getMissingRequirementMessage();
+                if (bookingIsReady) {
+                    previewMessage.textContent = '';
+                    previewMessage.classList.remove('is-error');
+                } else {
+                    previewMessage.textContent = getMissingRequirementMessage();
+                }
             }
             updateCounterButtons();
         }
@@ -2453,7 +2458,7 @@ https://templatemo.com/tm-612-parallax-starter
 
         bookingForm.addEventListener('submit', function (event) {
             event.preventDefault();
-            if (!isBookingReady()) {
+            if (!isBookingReady(true)) {
                 validationAttempted = true;
                 setPaymentProgressMessage(getMissingRequirementMessage(), 'error');
                 updateBookingReview();
