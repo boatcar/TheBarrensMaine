@@ -73,6 +73,78 @@ export function unsubscribeLanding(status: "success" | "invalid") {
   return `${siteUrl}/waitlist-unsubscribed.html?status=${status}`;
 }
 
+const FONT = "Arial, Helvetica, sans-serif";
+const SERIF = "Georgia, 'Times New Roman', serif";
+
+// Branded shell shared by every waitlist email. bodyHtml is trusted markup;
+// callers must escape any user-provided text before passing it in.
+function brandedEmail(options: {
+  preheader: string;
+  eyebrow: string;
+  headline: string;
+  bodyHtml: string;
+  button?: { label: string; url: string };
+  unsubscribe?: string;
+}) {
+  const button = options.button
+    ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 8px 0 26px;"><tr><td style="background-color: #1d261f; border-radius: 4px;"><a href="${
+      escapeHtml(options.button.url)
+    }" style="display: inline-block; padding: 15px 30px; color: #ffffff; font-family: ${FONT}; font-size: 13px; font-weight: 700; letter-spacing: 2px; line-height: 18px; text-decoration: none; text-transform: uppercase;">${
+      escapeHtml(options.button.label)
+    }</a></td></tr></table>`
+    : "";
+  const unsubscribe = options.unsubscribe
+    ? ` <a href="${
+      escapeHtml(options.unsubscribe)
+    }" style="color: #687b6e;">Unsubscribe</a>`
+    : "";
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(options.headline)}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f3efe8;">
+  <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;">${
+    escapeHtml(options.preheader)
+  }</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; background-color: #f3efe8;">
+    <tr>
+      <td align="center" style="padding: 28px 12px;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width: 100%; max-width: 600px; border-collapse: separate; border-spacing: 0; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 26px rgba(29, 38, 31, 0.10);">
+          <tr>
+            <td align="center" style="padding: 30px 28px 26px; background-color: #1d261f; border-bottom: 5px solid #e3a044;">
+              <img src="https://thebarrensmaine.com/images/barrens-logo.png" width="180" alt="The Barrens" style="display: block; width: 180px; max-width: 100%; height: auto; margin: 0 auto; border: 0; color: #ffffff; font-family: ${SERIF}; font-size: 24px; font-weight: 700;">
+              <div style="padding-top: 12px; color: #f3efe8; font-family: ${FONT}; font-size: 11px; font-weight: 700; letter-spacing: 2px; line-height: 16px; text-transform: uppercase;">Wild Maine blueberries &bull; Stockton Springs</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 40px 42px 12px;">
+              <div style="margin: 0 0 10px; color: #228b49; font-family: ${FONT}; font-size: 12px; font-weight: 700; letter-spacing: 1.7px; line-height: 18px; text-transform: uppercase;">${
+    escapeHtml(options.eyebrow)
+  }</div>
+              <h1 style="margin: 0 0 18px; color: #1d261f; font-family: ${SERIF}; font-size: 34px; font-weight: 400; line-height: 40px;">${
+    escapeHtml(options.headline)
+  }</h1>
+              <div style="color: #46584b; font-family: ${FONT}; font-size: 16px; line-height: 26px;">${options.bodyHtml}</div>
+              ${button}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 22px 42px 32px; border-top: 1px solid #d9d0bf; color: #687b6e; font-family: ${FONT}; font-size: 12px; line-height: 19px;">The Barrens &middot; 6 Blueberry Lane, Stockton Springs, Maine. Questions? Email <a href="mailto:hello@thebarrensmaine.com" style="color: #687b6e;">hello@thebarrensmaine.com</a>.${unsubscribe}</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+const paragraph = (html: string) =>
+  `<p style="margin: 0 0 18px;">${html}</p>`;
+
 export function buildConfirmationEmail(
   email: string,
   passType: AlertPassType,
@@ -87,13 +159,20 @@ export function buildConfirmationEmail(
     subject: `You're on The Barrens waitlist: ${label}`,
     text:
       `You're on the list.\n\nWe'll email you when a ${label} opens for ${when}. Alerts are first-come, first-served and do not hold a spot.\n\nUnsubscribe: ${unsubscribe}\n\nThe Barrens`,
-    html: `<p>You're on the list.</p><p>We'll email you when a <strong>${
-      escapeHtml(label)
-    }</strong> opens for <strong>${
-      escapeHtml(when)
-    }</strong>. Alerts are first-come, first-served and do not hold a spot.</p><p><a href="${
-      escapeHtml(unsubscribe)
-    }">Unsubscribe</a></p><p>The Barrens</p>`,
+    html: brandedEmail({
+      preheader: `You're on the list for the ${label}.`,
+      eyebrow: "Waitlist",
+      headline: "You're on the list.",
+      bodyHtml: paragraph(
+        `We'll email you when a <strong>${escapeHtml(label)}</strong> opens for <strong>${
+          escapeHtml(when)
+        }</strong>.`,
+      ) +
+        paragraph(
+          "Alerts are first-come, first-served and do not hold a spot.",
+        ),
+      unsubscribe,
+    }),
   };
 }
 
@@ -112,19 +191,22 @@ export function buildAvailabilityEmail(
     ? `A ${label} just opened for ${when}.`
     : `New ${label} availability just opened.`;
   const noteText = note ? `\n\n${note}` : "";
-  const noteHtml = note ? `<p>${escapeHtml(note)}</p>` : "";
   return {
     to: email,
     subject: `${label} availability at The Barrens`,
     text:
       `${headline}${noteText}\n\nSpots are first-come, first-served and are not held for waitlist members. Reserve here: ${link}\n\nUnsubscribe: ${unsubscribe}\n\nThe Barrens`,
-    html: `<p>${escapeHtml(headline)}</p>${noteHtml}<p>Spots are first-come, first-served and are not held for waitlist members.</p><p><a href="${
-      escapeHtml(link)
-    }">Reserve your ${
-      escapeHtml(label)
-    }</a></p><p><a href="${
-      escapeHtml(unsubscribe)
-    }">Unsubscribe</a></p><p>The Barrens</p>`,
+    html: brandedEmail({
+      preheader: headline,
+      eyebrow: "Spot available",
+      headline,
+      bodyHtml: (note ? paragraph(escapeHtml(note)) : "") +
+        paragraph(
+          "Spots are first-come, first-served and are not held for waitlist members.",
+        ),
+      button: { label: `Reserve your ${label}`, url: link },
+      unsubscribe,
+    }),
   };
 }
 
@@ -152,15 +234,24 @@ export function buildQueueEmail(
     to: email,
     subject: `Your place in line: ${label} at The Barrens`,
     text: `${intro}\n\n${lines.join("\n")}\n\n${outro}\n\nThe Barrens`,
-    html: `<p>${escapeHtml(intro)}</p><ul>${
-      entries.map((entry) =>
-        `<li><strong>${
-          escapeHtml(formatAlertDate(entry.date))
-        }, ${escapeHtml(entry.waveLabel)}</strong>: #${entry.position} in line (${entry.total} waiting)</li>`
-      ).join("")
-    }</ul><p>${escapeHtml(outro)}</p><p>The Barrens</p>`,
+    html: brandedEmail({
+      preheader: `Your place in line for the ${label}.`,
+      eyebrow: "Your place in line",
+      headline: `You're in the queue, ${name}.`,
+      bodyHtml: paragraph(escapeHtml(intro)) +
+        `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 0 0 20px; border: 1px solid #d9d0bf; border-radius: 8px; background-color: #fbfaf6;">${
+          entries.map((entry) =>
+            `<tr><td style="padding: 14px 18px; border-bottom: 1px solid #e5dcc7; color: #1d261f; font-size: 15px; font-weight: 700; line-height: 22px;">${
+              escapeHtml(formatAlertDate(entry.date))
+            }<br><span style="color: #687b6e; font-weight: 400;">${
+              escapeHtml(entry.waveLabel)
+            }</span></td><td align="right" style="padding: 14px 18px; border-bottom: 1px solid #e5dcc7; color: #228b49; font-size: 20px; font-weight: 700; white-space: nowrap;">#${entry.position}<br><span style="color: #687b6e; font-size: 12px; font-weight: 400;">of ${entry.total} waiting</span></td></tr>`
+          ).join("")
+        }</table>` + paragraph(escapeHtml(outro)),
+    }),
   };
 }
+
 function resendBody(message: AlertEmail) {
   return {
     from: resendFromEmail,
