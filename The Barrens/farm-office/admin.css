@@ -445,7 +445,7 @@ select:focus-visible,
 
 .admin-tab.is-active {
   background: var(--evergreen);
-  color: var(--gold);
+  color: var(--paper);
 }
 
 .check-in-summary {
