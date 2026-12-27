@@ -12,6 +12,7 @@ export type ReservationConfirmation = {
   total_cents: number;
   receipt_url: string | null;
   manage_url?: string | null;
+  pass_number?: number | null;
 };
 
 function escapeHtml(value: string) {
@@ -56,7 +57,11 @@ export function buildReservationConfirmationEmail(
     ).toISOString(),
   );
   const experience = reservation.experience === "private"
-    ? "Private Barrens Pass"
+    ? `Private Barrens Pass${
+      reservation.pass_number
+        ? ` ${String(reservation.pass_number).padStart(2, "0")}/20`
+        : ""
+    }`
     : "Standard field access";
   const party = `${reservation.adult_count} adult${
     reservation.adult_count === 1 ? "" : "s"

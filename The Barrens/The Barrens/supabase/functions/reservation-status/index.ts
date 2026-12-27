@@ -52,5 +52,9 @@ Deno.serve(async (request) => {
   if (!data) {
     return jsonResponse({ error: "Reservation was not found." }, 404, origin);
   }
-  return jsonResponse(data, 200, origin);
+  const { data: passNumber } = await supabase.rpc(
+    "get_reservation_pass_number",
+    { requested_reservation_id: reservationId },
+  );
+  return jsonResponse({ ...data, pass_number: passNumber ?? null }, 200, origin);
 });

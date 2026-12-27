@@ -12,6 +12,7 @@ export type ReservationConfirmation = {
   total_cents: number;
   receipt_url: string | null;
   manage_url?: string | null;
+  pass_number?: number | null;
 };
 
 function escapeHtml(value: string) {
@@ -56,7 +57,11 @@ export function buildReservationConfirmationEmail(
     ).toISOString(),
   );
   const experience = reservation.experience === "private"
-    ? "Private Barrens Pass"
+    ? `Private Barrens Pass${
+      reservation.pass_number
+        ? ` ${String(reservation.pass_number).padStart(2, "0")}/20`
+        : ""
+    }`
     : "Standard field access";
   const party = `${reservation.adult_count} adult${
     reservation.adult_count === 1 ? "" : "s"
@@ -73,6 +78,11 @@ export function buildReservationConfirmationEmail(
     `https://www.google.com/maps/search/?api=1&query=${
       encodeURIComponent(ARRIVAL_ADDRESS)
     }`;
+  const policyText = reservation.experience === "private"
+    ? "Private Barrens Passes are final sale. You can transfer your pass for free until 24 hours before your reservation time, or offer it to the waitlist for a refund if another guest claims it."
+    : manageUrl
+    ? "Full refunds are available online until 72 hours before arrival. You can also transfer your pass or offer it to the waitlist from Manage My Pass."
+    : "";
   const receiptText = receiptUrl ? `\nReceipt: ${receiptUrl}` : "";
   const receiptHtml = receiptUrl
     ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding: 0 0 14px;"><a href="${
@@ -80,18 +90,18 @@ export function buildReservationConfirmationEmail(
     }" style="display: inline-block; width: 100%; max-width: 360px; box-sizing: border-box; padding: 14px 22px; border: 2px solid #1d261f; border-radius: 6px; color: #1d261f; font-family: Arial, Helvetica, sans-serif; font-size: 15px; font-weight: 700; line-height: 20px; text-align: center; text-decoration: none;">View Square receipt</a></td></tr></table>`
     : "";
   const manageText = manageUrl
-    ? `\nManage or cancel your reservation: ${manageUrl}`
+    ? `\nManage My Pass: ${manageUrl}`
     : "";
   const manageHtml = manageUrl
     ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding: 0 0 14px;"><a href="${
       escapeHtml(manageUrl)
-    }" style="display: inline-block; width: 100%; max-width: 360px; box-sizing: border-box; padding: 14px 22px; border: 2px solid #1d261f; border-radius: 6px; color: #1d261f; font-family: Arial, Helvetica, sans-serif; font-size: 15px; font-weight: 700; line-height: 20px; text-align: center; text-decoration: none;">Manage or cancel reservation</a></td></tr></table>`
+    }" style="display: inline-block; width: 100%; max-width: 360px; box-sizing: border-box; padding: 14px 22px; border: 2px solid #1d261f; border-radius: 6px; color: #1d261f; font-family: Arial, Helvetica, sans-serif; font-size: 15px; font-weight: 700; line-height: 20px; text-align: center; text-decoration: none;">Manage My Pass</a></td></tr></table>`
     : "";
 
   return {
     subject: "Your U-Pick reservation at The Barrens is confirmed",
     text:
-      `Hello ${reservation.customer_name},\n\nYour reservation is confirmed.\n\nConfirmation: ${reservation.id}\nExperience: ${experience}\nArrival: ${arrival}\nPicking window ends: ${end}\nParty: ${party}\nAmount paid: ${total}\n\nArrival address:\n${ARRIVAL_ADDRESS}\nDirections: ${directionsUrl}${receiptText}${manageText}\n\nPlease arrive at your selected time. Arriving late does not extend your two-hour field window. Guests must leave the fields by dusk. Full refunds are available online until 72 hours before arrival. For weather questions, email hello@thebarrensmaine.com.\n\nThe Barrens`,
+      `Hello ${reservation.customer_name},\n\nYour reservation is confirmed.\n\nConfirmation: ${reservation.id}\nExperience: ${experience}\nArrival: ${arrival}\nPicking window ends: ${end}\nParty: ${party}\nAmount paid: ${total}\n\nArrival address:\n${ARRIVAL_ADDRESS}\nDirections: ${directionsUrl}${receiptText}${manageText}\n\nPlease arrive at your selected time. Arriving late does not extend your two-hour field window. Guests must leave the fields by dusk. ${policyText} For weather questions, email hello@thebarrensmaine.com.\n\nThe Barrens`,
     html: `<!doctype html>
 <html lang="en">
 <head>

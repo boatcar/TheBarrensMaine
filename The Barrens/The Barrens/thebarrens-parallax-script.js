@@ -1410,6 +1410,7 @@ https://templatemo.com/tm-612-parallax-starter
                         return {
                             reservation_id: paymentResult.reservation_id,
                             receipt_url: statusResult.receipt_url || paymentResult.receipt_url,
+                            pass_number: statusResult.pass_number,
                             status: 'confirmed'
                         };
                     }
@@ -1452,6 +1453,10 @@ https://templatemo.com/tm-612-parallax-starter
                     || (direction === 'increase' && counter === 'adults'
                         && bookingState.type === 'private' && bookingState.adults >= 5);
             });
+        }
+
+        function formatPassSuffix(number) {
+            return number ? ' ' + String(number).padStart(2, '0') + '/20' : '';
         }
 
         function updateBookingReview() {
@@ -1512,8 +1517,8 @@ https://templatemo.com/tm-612-parallax-starter
                 : 'Choose an arrival time';
             reviewExperience.textContent = bookingState.type === 'private'
                 ? (getTierType() === 'private_presale'
-                    ? 'Private Pass Presale'
-                    : 'Private Barrens Pass')
+                    ? 'Private Pass Presale' + formatPassSuffix(bookingState.passNumber)
+                    : 'Private Barrens Pass' + formatPassSuffix(bookingState.passNumber))
                 : 'Barrens Field Pass';
             reviewDate.textContent = bookingState.day
                 ? formatBookingDate(bookingState.day + 'T12:00:00-04:00')
@@ -2353,6 +2358,8 @@ https://templatemo.com/tm-612-parallax-starter
                     }
                     bookingState.availabilityLoaded = true;
                     renderPresaleCounters(data);
+                    bookingState.passNumber = (waitlistClaim && waitlistClaim.pass_number) || data.nextPrivatePassNumber || null;
+                    updateBookingReview();
                     availabilityMessage.textContent = bookingState.slots.length
                         ? ''
                         : 'No field windows are open right now. Please check back as crop conditions develop.';
@@ -2554,6 +2561,9 @@ https://templatemo.com/tm-612-parallax-starter
                         'success'
                     );
                     confirmationTitle.textContent = 'Your field window is reserved.';
+                    if (statusData.pass_number && bookingState.type === 'private') {
+                        confirmationExperience.textContent = (getTierType() === 'private_presale' ? 'Private Pass Presale' : 'Private Barrens Pass') + formatPassSuffix(statusData.pass_number);
+                    }
                     if (statusData.receipt_url) {
                         confirmationReceipt.href = statusData.receipt_url;
                         confirmationReceipt.hidden = false;
