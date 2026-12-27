@@ -62,3 +62,6 @@ verify_jwt = false
 
 [functions.forfeit-waitlist-claim]
 verify_jwt = false
+
+[functions.leave-waitlist]
+verify_jwt = false

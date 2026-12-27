@@ -63,6 +63,10 @@ export function bookingUrl(passType: AlertPassType) {
   return `${siteUrl}/reservations.html?experience=${passType}`;
 }
 
+export function leaveWaitlistUrl(token: string) {
+  return `${supabaseUrl}/functions/v1/leave-waitlist?token=${encodeURIComponent(token)}`;
+}
+
 export function unsubscribeUrl(token: string) {
   return `${supabaseUrl}/functions/v1/unsubscribe-upick-alerts?token=${
     encodeURIComponent(token)
@@ -222,6 +226,7 @@ export function buildQueueEmail(
   name: string,
   passType: AlertPassType,
   entries: QueuePosition[],
+  leaveToken?: string,
 ): AlertEmail {
   const label = passTypeLabel(passType);
   const lines = entries.map((entry) =>
@@ -229,11 +234,13 @@ export function buildQueueEmail(
   );
   const intro = `Hi ${name}, you're in the queue for the ${label}. Here is your place in line for each date and time you chose:`;
   const outro =
-    "When a spot opens, the first person in line is emailed first and has 24 hours to book it. If they pass or the time runs out, it moves to the next person. We'll email you when it's your turn. To leave a queue, just reply to this email.";
+    "When a spot opens, the first person in line is emailed first and has 24 hours to book it. If they pass or the time runs out, it moves to the next person. We'll email you when it's your turn. You can leave the queue any time with the unsubscribe link below.";
   return {
     to: email,
     subject: `Your place in line: ${label} at The Barrens`,
-    text: `${intro}\n\n${lines.join("\n")}\n\n${outro}\n\nThe Barrens`,
+    text: `${intro}\n\n${lines.join("\n")}\n\n${outro}${
+      leaveToken ? `\nLeave the queue: ${leaveWaitlistUrl(leaveToken)}` : ""
+    }\n\nThe Barrens`,
     html: brandedEmail({
       preheader: `Your place in line for the ${label}.`,
       eyebrow: "Your place in line",
@@ -248,6 +255,7 @@ export function buildQueueEmail(
             }</span></td><td align="right" style="padding: 14px 18px; border-bottom: 1px solid #e5dcc7; color: #228b49; font-size: 20px; font-weight: 700; white-space: nowrap;">#${entry.position}<br><span style="color: #687b6e; font-size: 12px; font-weight: 400;">of ${entry.total} waiting</span></td></tr>`
           ).join("")
         }</table>` + paragraph(escapeHtml(outro)),
+      unsubscribe: leaveToken ? leaveWaitlistUrl(leaveToken) : undefined,
     }),
   };
 }

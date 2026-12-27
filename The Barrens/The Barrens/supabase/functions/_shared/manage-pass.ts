@@ -14,6 +14,7 @@ import {
   type AlertEmail,
   brandedEmail,
   escapeHtml,
+  leaveWaitlistUrl,
   paragraph,
   sendEmail,
   siteUrl,
@@ -329,6 +330,7 @@ export function simpleEmail(
   subject: string,
   paragraphs: string[],
   action?: { url: string; label: string },
+  unsubscribe?: string,
 ): AlertEmail {
   const text = paragraphs.join("\n\n") +
     (action ? `\n\n${action.label}: ${action.url}` : "") + "\n\nThe Barrens";
@@ -338,6 +340,7 @@ export function simpleEmail(
     headline: subject,
     bodyHtml: paragraphs.map((p) => paragraph(escapeHtml(p))).join(""),
     button: action,
+    unsubscribe,
   });
   return { to, subject, text, html };
 }
@@ -362,6 +365,7 @@ type PendingWaitlistClaim = {
   token: string;
   email: string;
   name: string | null;
+  leave_token: string | null;
   experience: string;
   wave_starts_at: string;
   expires_at: string;
@@ -462,6 +466,7 @@ export async function processWaitlistClaims() {
             url: `${siteUrl}/manage?waitlist=${encodeURIComponent(claim.token)}`,
             label: "Claim this spot",
           },
+          claim.leave_token ? leaveWaitlistUrl(claim.leave_token) : undefined,
         ),
         `waitlist-claim-${claim.claim_id}`,
       );

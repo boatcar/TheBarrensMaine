@@ -255,10 +255,11 @@ Deno.serve(async (request) => {
     }
     try {
       const entries = [];
+      let leaveToken: string | undefined;
       for (const entry of payload.selections) {
         let rowsQuery = supabase
           .from("waitlist")
-          .select("email")
+          .select("email, leave_token")
           .eq("pass_type", payload.pass_type)
           .eq("target_date", entry.date);
         rowsQuery = entry.wave_time === "any"
@@ -269,6 +270,7 @@ Deno.serve(async (request) => {
           .order("id", { ascending: true });
         if (rowsError || !rows) throw rowsError ?? new Error("no rows");
         const index = rows.findIndex((row) => row.email === payload.email);
+        if (index >= 0 && !leaveToken) leaveToken = rows[index].leave_token;
         entries.push({
           date: entry.date,
           waveLabel: WAVE_LABELS[entry.wave_time] ?? entry.wave_time,
@@ -282,6 +284,7 @@ Deno.serve(async (request) => {
           payload.name ?? "there",
           payload.pass_type,
           entries,
+          leaveToken,
         ),
         `waitlist-queue-${await hashBucketKey("queue-email", payload.email + JSON.stringify(entries), rateLimitSalt)}-${Date.now()}`,
       );
