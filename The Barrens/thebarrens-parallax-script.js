@@ -1999,7 +1999,7 @@ https://templatemo.com/tm-612-parallax-starter
         var MAX_ALERT_SELECTIONS = 10;
         // Season window for waitlist picks; update each season.
         var ALERT_SEASON = { start: '2027-08-01', end: '2027-08-31', label: 'August 2027' };
-        var ALERT_WAVE_LABELS = { '06:00': '6 AM', '09:00': '9 AM', '12:00': '12 PM', '15:00': '3 PM', '18:00': '6 PM' };
+        var ALERT_WAVE_LABELS = { any: 'Any time', '06:00': '6 AM', '09:00': '9 AM', '12:00': '12 PM', '15:00': '3 PM', '18:00': '6 PM' };
 
         function formatAlertTagDate(isoDate) {
             return new Date(isoDate + 'T12:00:00-04:00').toLocaleDateString('en-US', {

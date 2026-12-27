@@ -28,6 +28,7 @@ const WAVE_LABELS: Record<string, string> = {
   "12:00": "12 PM",
   "15:00": "3 PM",
   "18:00": "6 PM",
+  any: "Any time",
 };
 const MAX_DAYS_AHEAD = 730;
 // Season window for queue selections; update each season.
@@ -212,19 +213,38 @@ Deno.serve(async (request) => {
   }
 
   if (payload.selections.length > 0) {
-    const { error: queueError } = await supabase.from("waitlist").upsert(
-      payload.selections.map((entry) => ({
+    const specific = payload.selections.filter((e) => e.wave_time !== "any");
+    const anyTime = payload.selections.filter((e) => e.wave_time === "any");
+    let queueError: { code?: string } | null = null;
+    if (specific.length > 0) {
+      const { error } = await supabase.from("waitlist").upsert(
+        specific.map((entry) => ({
+          name: payload.name,
+          email: payload.email,
+          pass_type: payload.pass_type,
+          target_date: entry.date,
+          wave_time: entry.wave_time,
+        })),
+        {
+          onConflict: "email,pass_type,target_date,wave_time",
+          ignoreDuplicates: true,
+        },
+      );
+      queueError = error;
+    }
+    // Any-time rows have a NULL wave_time, which upsert conflict targets can't
+    // match; a unique violation just means the guest is already queued.
+    for (const entry of anyTime) {
+      if (queueError) break;
+      const { error } = await supabase.from("waitlist").insert({
         name: payload.name,
         email: payload.email,
         pass_type: payload.pass_type,
         target_date: entry.date,
-        wave_time: entry.wave_time,
-      })),
-      {
-        onConflict: "email,pass_type,target_date,wave_time",
-        ignoreDuplicates: true,
-      },
-    );
+        wave_time: null,
+      });
+      if (error && error.code !== "23505") queueError = error;
+    }
     if (queueError) {
       console.error("Waitlist queue insert failed", { code: queueError.code });
       return jsonResponse(
@@ -236,12 +256,15 @@ Deno.serve(async (request) => {
     try {
       const entries = [];
       for (const entry of payload.selections) {
-        const { data: rows, error: rowsError } = await supabase
+        let rowsQuery = supabase
           .from("waitlist")
           .select("email")
           .eq("pass_type", payload.pass_type)
-          .eq("target_date", entry.date)
-          .eq("wave_time", entry.wave_time)
+          .eq("target_date", entry.date);
+        rowsQuery = entry.wave_time === "any"
+          ? rowsQuery.is("wave_time", null)
+          : rowsQuery.eq("wave_time", entry.wave_time);
+        const { data: rows, error: rowsError } = await rowsQuery
           .order("created_at", { ascending: true })
           .order("id", { ascending: true });
         if (rowsError || !rows) throw rowsError ?? new Error("no rows");

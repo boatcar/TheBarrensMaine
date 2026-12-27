@@ -415,7 +415,7 @@ export function validateWaitlistPayload(
 
 const MAX_ALERT_SELECTIONS = 10;
 // Arrival waves are fixed by the farm schedule.
-const ALERT_WAVE_TIMES = ["06:00", "09:00", "12:00", "15:00", "18:00"] as const;
+const ALERT_WAVE_TIMES = ["06:00", "09:00", "12:00", "15:00", "18:00", "any"] as const;
 
 export type UpickAlertJoinPayload = {
   email: string;
