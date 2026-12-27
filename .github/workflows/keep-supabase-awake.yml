@@ -1,0 +1,19 @@
+name: Keep Supabase awake
+
+# Free-tier projects pause after about a week without API activity.
+# This calls the public availability endpoint, which reads the database.
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping availability endpoint
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 30 \
+            -H "Origin: https://thebarrensmaine.com" \
+            -o /dev/null -w "HTTP %{http_code}\n" \
+            "https://gsahrkypcvukdzzotdxu.supabase.co/functions/v1/reservations"
