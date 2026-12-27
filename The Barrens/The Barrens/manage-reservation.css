@@ -6,6 +6,9 @@
     --brick: #8b3028;
     --success: #228b49;
     --border: #d9d0bf;
+    --tan: #e5dcc7;
+    --heading: 'Oswald', sans-serif;
+    --body: 'Alegreya', serif;
 }
 
 * { box-sizing: border-box; }
@@ -14,21 +17,31 @@ body {
     margin: 0;
     background: var(--cream);
     color: var(--ink);
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--body);
+    font-size: 18px;
+    line-height: 1.45;
+}
+
+h1, h2, .brand, .eyebrow, label, button, .button, .badge, dt {
+    font-family: var(--heading);
 }
 
 .manage-shell {
     width: min(720px, calc(100% - 32px));
     margin: 0 auto;
-    padding: 48px 0 72px;
+    padding: 0 0 72px;
 }
 
 .brand {
-    display: inline-block;
-    margin-bottom: 24px;
-    color: var(--ink);
-    font-weight: 900;
-    letter-spacing: 0.14em;
+    display: block;
+    width: 100vw;
+    margin: 0 0 40px calc(50% - 50vw);
+    padding: 22px 16px;
+    background: var(--ink);
+    color: #fff;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-align: center;
     text-decoration: none;
 }
 
@@ -36,19 +49,33 @@ body {
     padding: clamp(24px, 6vw, 48px);
     background: var(--paper);
     border: 1px solid var(--border);
-    border-top: 6px solid var(--gold);
+    border-top: 4px solid var(--gold);
     box-shadow: 0 14px 36px rgba(29, 38, 31, 0.1);
 }
 
 .eyebrow {
+    margin: 0;
     color: var(--success);
     font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.13em;
+    font-weight: 600;
+    letter-spacing: 0.2em;
 }
 
-h1 { margin: 8px 0 24px; font-size: clamp(32px, 7vw, 48px); }
-h2 { margin-top: 0; }
+h1 {
+    margin: 8px 0 24px;
+    font-size: clamp(32px, 7vw, 48px);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+    text-transform: uppercase;
+}
+h2 {
+    margin-top: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
 
 .message {
     padding: 12px 14px;
@@ -67,46 +94,58 @@ dl div {
     padding: 13px 0;
     border-bottom: 1px solid var(--border);
 }
-dt { color: #687b6e; }
-dd { margin: 0; font-weight: 700; text-align: right; }
+dt { color: #687b6e; font-size: 13px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+dd { margin: 0; font-weight: 600; text-align: right; }
 
 .refund-panel {
     margin-top: 30px;
     padding: 22px;
-    background: #f7f4ec;
+    background: var(--tan);
     border: 1px solid var(--border);
 }
 
-label { display: grid; gap: 8px; margin: 20px 0; font-weight: 700; }
+label { display: grid; gap: 8px; margin: 20px 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 select, button { min-height: 48px; padding: 12px; font: inherit; }
 select { background: white; border: 1px solid var(--border); }
-button {
+button, .button {
     width: 100%;
     background: var(--ink);
-    border: 0;
+    border: 1px solid var(--ink);
+    border-radius: 2px;
     color: white;
     cursor: pointer;
-    font-weight: 800;
+    font-family: var(--heading);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    transition: background 0.15s, color 0.15s;
 }
-button:disabled { background: #b7bab8; cursor: default; }
+a.button { display: block; padding: 14px 12px; text-align: center; text-decoration: none; }
+button:hover:not(:disabled), .button:hover { background: var(--success); border-color: var(--success); }
+button:focus-visible, .button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button:disabled { background: #b7bab8; border-color: #b7bab8; cursor: default; }
 input[type="text"], input[type="email"], input[type="tel"] {
     min-height: 48px;
     padding: 12px;
     font: inherit;
+    font-family: var(--body);
     border: 1px solid var(--border);
     background: white;
+    letter-spacing: normal;
+    text-transform: none;
 }
 button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--ink); margin-top: 10px; }
+button.secondary:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: #fff; }
 button + button { margin-top: 10px; }
-label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+label.check { display: flex; gap: 10px; align-items: flex-start; font-family: var(--body); font-size: 16px; font-weight: 400; letter-spacing: normal; text-transform: none; }
 label.check input { margin-top: 4px; }
 .badge {
     display: inline-block;
     padding: 6px 12px;
-    background: #eee9dc;
+    background: var(--tan);
     font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
+    font-weight: 500;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
 }
 .badge.is-ok { background: var(--success); color: white; }
