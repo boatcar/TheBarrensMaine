@@ -12294,3 +12294,26 @@ body.blog-journal-page {
 .upick-alerts-selections li{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .75rem;border-radius:999px;background:#1f3a2a;color:#fff;font-size:.85rem}
 .upick-alerts-selections:not(:empty)+.upick-alerts-tag-row{display:none}
 .booking-vehicle-group[hidden]{display:none}
+
+/* Spot alert popup: evergreen and gold brand treatment */
+.upick-alerts-dialog{background:var(--barrens-evergreen);color:var(--barrens-paper-white);border:1px solid rgba(227,160,68,.45);border-top:4px solid var(--barrens-gold);border-radius:2px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.upick-alerts-dialog::backdrop{background:rgba(10,14,11,.78)}
+.upick-alerts-form h3,.upick-alerts-form .section-label{font-family:var(--font-heading);text-transform:uppercase;letter-spacing:.06em;color:var(--barrens-gold)}
+.upick-alerts-form .section-label{font-size:.75rem;letter-spacing:.2em;color:rgba(243,239,232,.7)}
+.upick-alerts-lead strong{color:var(--barrens-gold)}
+.upick-alerts-lead,.upick-alerts-copy{color:var(--barrens-paper-white)}
+.upick-alerts-copy{color:rgba(243,239,232,.78)}
+.upick-alerts-form label,.upick-alerts-label{font-family:var(--font-heading);color:var(--barrens-gold)}
+.upick-alerts-form input,.upick-alerts-form select{background:rgba(255,255,255,.07);border:1px solid rgba(243,239,232,.35);color:var(--barrens-paper-white);color-scheme:dark}
+.upick-alerts-form select option{background:var(--barrens-evergreen);color:var(--barrens-paper-white)}
+.upick-alerts-form input:focus,.upick-alerts-form select:focus{outline:2px solid var(--barrens-gold);outline-offset:1px;border-color:var(--barrens-gold)}
+.upick-alerts-close{color:var(--barrens-paper-white)}
+.upick-alerts-close:hover{color:var(--barrens-gold)}
+.upick-alerts-add{background:var(--barrens-gold);border-color:var(--barrens-gold);color:var(--barrens-evergreen);font-weight:600}
+.upick-alerts-add:hover{background:var(--barrens-paper-white);border-color:var(--barrens-paper-white)}
+.upick-alerts-tag,.upick-alerts-selections li{background:rgba(227,160,68,.16);border:1px solid var(--barrens-gold);color:var(--barrens-paper-white)}
+.upick-alerts-form .btn-scroll{background:var(--barrens-gold);border:1px solid var(--barrens-gold);color:var(--barrens-evergreen);font-weight:600}
+.upick-alerts-form .btn-scroll:hover{background:var(--barrens-success-green);border-color:var(--barrens-success-green);color:#fff}
+.upick-alerts-status{color:var(--barrens-paper-white)}
+.upick-alerts-status.is-error{color:#ff9a8d}
+.upick-alerts-status.is-success{color:#5fd68a}
