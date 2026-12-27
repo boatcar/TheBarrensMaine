@@ -248,6 +248,7 @@ Deno.serve(async (request) => {
       message.includes("PRESALE_SOLD_OUT") ||
       message.includes("INVALID_OR_USED_INVITE") ||
       message.includes("ACTIVE_HOLD_EXISTS") ||
+      message.includes("WAITLIST_EMAIL_MISMATCH") ||
       error?.code === "23505";
     console.error("Reservation hold failed", {
       code: error?.code,
@@ -261,6 +262,8 @@ Deno.serve(async (request) => {
           ? "The Private Pass presale is sold out."
           : message.includes("ACTIVE_HOLD_EXISTS")
           ? "You already have an active reservation hold. Please complete it or wait for it to expire."
+          : message.includes("WAITLIST_EMAIL_MISMATCH")
+          ? "This spot is reserved for the email address that received the waitlist offer. Please enter that exact email address."
           : conflict
           ? "That reservation is no longer available."
           : "We could not hold this reservation.",
