@@ -12317,3 +12317,11 @@ body.blog-journal-page {
 .upick-alerts-status{color:var(--barrens-paper-white)}
 .upick-alerts-status.is-error{color:#ff9a8d}
 .upick-alerts-status.is-success{color:#5fd68a}
+/* Checkout: contact and payment share one column beside a sticky, scrollable order summary */
+.reservations-page-body .booking-checkout-main{display:grid;gap:40px;min-width:0}
+.reservations-page-body .booking-checkout-layout .booking-contact-fieldset{min-width:0;margin:0;padding:0!important;background:transparent;border:0!important;box-shadow:none;clip-path:none}
+.reservations-page-body .booking-checkout-layout .booking-contact-grid{grid-template-columns:1fr;gap:24px}
+.reservations-page-body .booking-checkout-layout .booking-contact-grid label{display:block;margin:0}
+.reservations-page-body .booking-checkout-layout .booking-contact-grid .booking-zip-explainer{grid-column:1;padding:0}
+.reservations-page-body .booking-checkout-layout .booking-review{max-height:calc(100vh - 120px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+@media (max-width:900px){.reservations-page-body .booking-checkout-layout .booking-review{max-height:none;overflow:visible}}
