@@ -1456,7 +1456,7 @@ https://templatemo.com/tm-612-parallax-starter
         }
 
         function formatPassSuffix(number) {
-            return number ? ' ' + String(number).padStart(2, '0') + '/20' : '';
+            return number ? ' - #' + number + ' of 20' : '';
         }
 
         function updateBookingReview() {

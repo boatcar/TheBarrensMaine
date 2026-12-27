@@ -107,7 +107,7 @@
 
     function passName(r) {
         if (r.experience !== "private") return "Barrens Field Pass";
-        return "Private Barrens Pass" + (r.pass_number ? " " + String(r.pass_number).padStart(2, "0") + "/20" : "");
+        return "Private Barrens Pass" + (r.pass_number ? " - #" + r.pass_number + " of 20" : "");
     }
 
     function partyText(r) {

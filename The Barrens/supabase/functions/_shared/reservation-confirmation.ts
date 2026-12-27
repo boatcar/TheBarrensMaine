@@ -59,7 +59,7 @@ export function buildReservationConfirmationEmail(
   const experience = reservation.experience === "private"
     ? `Private Barrens Pass${
       reservation.pass_number
-        ? ` ${String(reservation.pass_number).padStart(2, "0")}/20`
+        ? ` - #${reservation.pass_number} of 20`
         : ""
     }`
     : "Standard field access";
