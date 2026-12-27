@@ -2261,6 +2261,7 @@ https://templatemo.com/tm-612-parallax-starter
         // A waitlist notice locks one spot to its recipient, so the public
         // availability hides it; merge it back in for them.
         var waitlistToken = new URLSearchParams(window.location.search).get('waitlist') || '';
+        var waitlistClaim = null;
         function mergeWaitlistSlot() {
             var manageApi = window.THE_BARRENS_MANAGE_API || {};
             if (!waitlistToken || !manageApi.waitlistStatus) {
@@ -2276,6 +2277,7 @@ https://templatemo.com/tm-612-parallax-starter
                 if (!claim || !claim.active || !claim.slot_id) {
                     return;
                 }
+                waitlistClaim = claim;
                 var present = bookingState.slots.some(function (slot) {
                     return slot.id === claim.slot_id;
                 });
@@ -2325,6 +2327,14 @@ https://templatemo.com/tm-612-parallax-starter
                         typeof data.privatePresaleExpiresAt === 'string'
                             ? data.privatePresaleExpiresAt
                             : null;
+                    if (waitlistClaim) {
+                        var claimWave = new Date(waitlistClaim.wave_starts_at).toISOString();
+                        var isClaimWave = function (waveStartsAt) {
+                            return new Date(waveStartsAt).toISOString() === claimWave;
+                        };
+                        bookingState.privateBookedWaves = bookingState.privateBookedWaves.filter(function (w) { return !isClaimWave(w); });
+                        bookingState.standardBookedWaves = bookingState.standardBookedWaves.filter(function (w) { return !isClaimWave(w); });
+                    }
                     bookingState.availabilityLoaded = true;
                     renderPresaleCounters(data);
                     availabilityMessage.textContent = bookingState.slots.length
@@ -2332,8 +2342,24 @@ https://templatemo.com/tm-612-parallax-starter
                         : 'No field windows are open right now. Please check back as crop conditions develop.';
                     availabilityRetry.hidden = true;
                     renderBookingCalendar();
+                    if (waitlistClaim) {
+                        var claimedSlot = bookingState.slots.filter(function (s) { return s.id === waitlistClaim.slot_id; })[0];
+                        if (claimedSlot) {
+                            bookingState.day = getSlotDay(claimedSlot);
+                            bookingState.time = formatBookingTime(claimedSlot.starts_at);
+                            bookingState.slotId = claimedSlot.id;
+                            renderBookingCalendar();
+                        }
+                    }
                     renderBookingTimes();
                     updateBookingReview();
+                    if (waitlistClaim && bookingState.slotId) {
+                        initializeTurnstile();
+                        initializeSquarePayment();
+                        availabilityMessage.textContent = 'Your waitlist spot is selected. Complete checkout below to claim it.';
+                        var checkout = document.getElementById('bookingReviewTitle') || timeGrid;
+                        checkout.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
                 })
                 .catch(function () {
                     if (useLocalPreviewAvailability()) {
