@@ -12,7 +12,9 @@ import {
 } from "./validation.ts";
 import {
   type AlertEmail,
+  brandedEmail,
   escapeHtml,
+  paragraph,
   sendEmail,
   siteUrl,
 } from "./upick-alerts.ts";
@@ -322,10 +324,6 @@ export function passLabel(experience: string) {
   return experience === "private" ? "Private Barrens Pass" : "Barrens Field Pass";
 }
 
-function button(url: string, label: string) {
-  return `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 24px;background:#1d261f;color:#ffffff;font-weight:700;text-decoration:none;border-radius:6px;font-family:Arial,Helvetica,sans-serif;">${escapeHtml(label)}</a></p>`;
-}
-
 export function simpleEmail(
   to: string,
   subject: string,
@@ -334,11 +332,15 @@ export function simpleEmail(
 ): AlertEmail {
   const text = paragraphs.join("\n\n") +
     (action ? `\n\n${action.label}: ${action.url}` : "") + "\n\nThe Barrens";
-  const html = paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("") +
-    (action ? button(action.url, action.label) : "") + "<p>The Barrens</p>";
+  const html = brandedEmail({
+    preheader: paragraphs[0] ?? subject,
+    eyebrow: "Your pass",
+    headline: subject,
+    bodyHtml: paragraphs.map((p) => paragraph(escapeHtml(p))).join(""),
+    button: action,
+  });
   return { to, subject, text, html };
 }
-
 export async function trySend(message: AlertEmail, key: string) {
   try {
     const sent = await sendEmail(message, key);

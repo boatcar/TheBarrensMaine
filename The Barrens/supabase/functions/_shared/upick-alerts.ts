@@ -78,7 +78,7 @@ const SERIF = "Georgia, 'Times New Roman', serif";
 
 // Branded shell shared by every waitlist email. bodyHtml is trusted markup;
 // callers must escape any user-provided text before passing it in.
-function brandedEmail(options: {
+export function brandedEmail(options: {
   preheader: string;
   eyebrow: string;
   headline: string;
@@ -142,7 +142,7 @@ function brandedEmail(options: {
 </html>`;
 }
 
-const paragraph = (html: string) =>
+export const paragraph = (html: string) =>
   `<p style="margin: 0 0 18px;">${html}</p>`;
 
 export function buildConfirmationEmail(
