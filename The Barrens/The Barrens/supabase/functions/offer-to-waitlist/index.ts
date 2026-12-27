@@ -5,6 +5,7 @@ import {
   supabase,
   TOKEN_PATTERN,
   processWaitlistClaims,
+  sendOfferStartedEmail,
   TURNSTILE_ACTIONS,
 } from "../_shared/manage-pass.ts";
 
@@ -29,6 +30,8 @@ servePublic({
       experience: string;
       wave_starts_at: string;
     };
+
+    await sendOfferStartedEmail(offer.reservation_id);
 
     // The queue notifies one person at a time; the worker emails them.
     let notified = 0;

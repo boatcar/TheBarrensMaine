@@ -367,9 +367,75 @@ type PendingWaitlistClaim = {
   expires_at: string;
 };
 
+type OfferNotice = {
+  name: string | null;
+  email: string;
+  experience: string;
+  pass_number: number | null;
+  wave_starts_at: string;
+};
+
+function offerPassLabel(notice: OfferNotice) {
+  return passLabel(notice.experience) +
+    (notice.pass_number ? ` - #${notice.pass_number} of 20` : "");
+}
+
+// Tells the guest their offer is live and what happens next.
+export async function sendOfferStartedEmail(reservationId: string) {
+  try {
+    const { data } = await supabase.rpc("get_offer_notice", {
+      requested_reservation_id: reservationId,
+    });
+    const notice = data as OfferNotice | null;
+    if (!notice?.email) return;
+    const manageLink = manageUrl(await manageTokenFor(reservationId));
+    await trySend(
+      simpleEmail(
+        notice.email,
+        "Your spot is offered to the waitlist",
+        [
+          `${notice.name ? `Hi ${notice.name}, y` : "Y"}our ${offerPassLabel(notice)} for ${
+            formatMaineDateTime(notice.wave_starts_at)
+          } is now offered to guests on the waitlist.`,
+          "You keep your pass unless another guest books your spot. If someone does, you will get an email and your full payment is refunded. You can take the offer back from your pass page at any time before then.",
+        ],
+        { url: manageLink, label: "Manage my pass" },
+      ),
+      `offer-started-${reservationId}-${Date.now()}`,
+    );
+  } catch (error) {
+    console.error("Offer started email failed", error);
+  }
+}
+
+// An offer nobody claimed lapses when the wave starts; the guest keeps the pass.
+async function processExpiredOffers() {
+  const { data, error } = await supabase.rpc("expire_past_waitlist_offers");
+  if (error) {
+    console.error("expire offers failed", error.code);
+    return;
+  }
+  for (const offer of (data ?? []) as (OfferNotice & { id: string })[]) {
+    await trySend(
+      simpleEmail(
+        offer.email,
+        "Your offer ended — your pass is still yours",
+        [
+          `${offer.name ? `Hi ${offer.name}, n` : "N"}o one claimed your ${offerPassLabel(offer)} spot for ${
+            formatMaineDateTime(offer.wave_starts_at)
+          }, so the offer has ended.`,
+          "Your pass is unchanged and no refund was issued. We look forward to seeing you in the fields.",
+        ],
+      ),
+      `offer-ended-${offer.id}`,
+    );
+  }
+}
+
 export async function processWaitlistClaims() {
   const result = { advanced: 0, emailed: 0 };
   try {
+    await processExpiredOffers();
     const advanced = await supabase.rpc("advance_all_waitlist_queues");
     if (advanced.error) console.error("advance waitlist failed", advanced.error.code);
     else result.advanced = Number(advanced.data) || 0;
