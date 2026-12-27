@@ -936,6 +936,11 @@ https://templatemo.com/tm-612-parallax-starter
         var customerNameMessage = document.getElementById('bookingNameMessage');
         var customerEmail = document.getElementById('bookingEmail');
         var customerEmailMessage = document.getElementById('bookingEmailMessage');
+        var customerEmailConfirm = document.getElementById('bookingEmailConfirm');
+        var customerEmailConfirmMessage = document.getElementById('bookingEmailConfirmMessage');
+        function emailsMatch() {
+            return customerEmail.value.trim().toLowerCase() === customerEmailConfirm.value.trim().toLowerCase();
+        }
         var contactPostalCode = document.getElementById('bookingContactPostalCode');
         var contactPostalCodeMessage = document.getElementById('bookingContactPostalCodeMessage');
         var cardholderName = document.getElementById('bookingCardholderName');
@@ -1420,6 +1425,7 @@ https://templatemo.com/tm-612-parallax-starter
             return Boolean(bookingState.slotId
                 && (!needsVehicle() || bookingState.vehicleType)
                 && customerName.value.trim() && customerEmail.validity.valid
+                && customerEmailConfirm.value.trim() && emailsMatch()
                 && contactPostalCode.validity.valid
                 && cardholderName.value.trim() && cardholderName.validity.valid
                 && squareCard && squarePayments
@@ -1540,6 +1546,11 @@ https://templatemo.com/tm-612-parallax-starter
                 ? 'Please enter a valid email address.'
                 : 'Please enter your email address. It is required for this reservation.';
             customerEmailMessage.hidden = !(emailIsMissing || emailIsInvalid);
+            var confirmMismatch = Boolean(customerEmailConfirm.value.trim()) && !emailsMatch();
+            var confirmMissing = validationAttempted && !customerEmailConfirm.value.trim();
+            customerEmailConfirmMessage.textContent = confirmMissing ? 'Please re-enter your email address to confirm it.' : 'The email addresses do not match.';
+            customerEmailConfirmMessage.hidden = !(confirmMismatch || confirmMissing);
+            customerEmailConfirm.setAttribute('aria-invalid', (confirmMismatch || confirmMissing) ? 'true' : 'false');
             contactPostalCodeMessage.hidden = !postalCodeIsInvalid;
             cardholderNameMessage.hidden = !cardholderNameIsMissing;
             customerName.setAttribute('aria-invalid', nameIsMissing ? 'true' : 'false');
@@ -1570,6 +1581,11 @@ https://templatemo.com/tm-612-parallax-starter
                 missing.push('enter your email address');
             } else if (!customerEmail.validity.valid) {
                 missing.push('enter a valid email address');
+            }
+            if (!customerEmailConfirm.value.trim()) {
+                missing.push('confirm your email address');
+            } else if (!emailsMatch()) {
+                missing.push('make both email addresses match');
             }
             if (!contactPostalCode.validity.valid) missing.push('correct the optional home ZIP code');
             if (!cardholderName.value.trim()) missing.push('enter the name shown on the card');
@@ -2394,6 +2410,7 @@ https://templatemo.com/tm-612-parallax-starter
 
         customerName.addEventListener('input', updateBookingReview);
         customerEmail.addEventListener('input', updateBookingReview);
+        customerEmailConfirm.addEventListener('input', updateBookingReview);
         contactPostalCode.addEventListener('input', updateBookingReview);
         cardholderName.addEventListener('input', updateBookingReview);
         vehicleButtons.forEach(function (button) {
