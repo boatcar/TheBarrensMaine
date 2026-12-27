@@ -1335,6 +1335,12 @@ https://templatemo.com/tm-612-parallax-starter
                 ? 'Your field window is reserved.'
                 : 'Payment received. Confirmation is processing.';
             confirmationExperience.textContent = reviewExperience.textContent;
+            var confirmationPolicy = document.getElementById('bookingConfirmationPolicy');
+            if (confirmationPolicy) {
+                confirmationPolicy.textContent = needsVehicle() === false
+                    ? 'Private Barrens Pass: final sale. Free transfers up to 24 hours before your reservation, and a refund if another guest claims a spot you offer to the waitlist. Weather closures qualify for a refund or reschedule.'
+                    : 'Barrens Field Pass: refundable more than 72 hours before arrival. Weather closures qualify for a refund or reschedule.';
+            }
             confirmationDate.textContent = reviewDate.textContent;
             confirmationTime.textContent = formatConfirmationWindow(reviewTime.textContent);
             confirmationParty.textContent = reviewParty.textContent;
