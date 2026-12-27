@@ -218,10 +218,11 @@
     $("transferForm").addEventListener("submit", function (event) {
         event.preventDefault();
         var email = $("friendEmail").value.trim();
+        if (!$("friendName").value.trim() || !email) return;
         action($("transferStart"), api.initiateTransfer, {
             friend_name: $("friendName").value.trim(),
             friend_email: email
-        }, email ? "Transfer link created and emailed to your friend." : "Transfer link created. Share it with your friend.");
+        }, "Transfer link created and emailed to your friend.");
     });
 
     $("copyClaim").addEventListener("click", function () {

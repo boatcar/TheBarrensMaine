@@ -27,8 +27,11 @@ servePublic({
     if (!TOKEN_PATTERN.test(token)) {
       return ctx.json({ error: "This pass link is invalid or has expired." }, 400);
     }
-    if (friendEmail && !validEmail(friendEmail)) {
-      return ctx.json({ error: "Please enter a valid email address." }, 400);
+    if (!friendName) {
+      return ctx.json({ error: "Please enter your friend's name." }, 400);
+    }
+    if (!friendEmail || !validEmail(friendEmail)) {
+      return ctx.json({ error: "Please enter your friend's valid email address." }, 400);
     }
 
     const { data, response } = await rpcOrError(ctx, "begin_reservation_transfer", {

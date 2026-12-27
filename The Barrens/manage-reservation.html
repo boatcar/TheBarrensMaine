@@ -66,8 +66,8 @@
                     <h2>Transfer to a Friend</h2>
                     <p id="transferHelp"></p>
                     <form id="transferForm" novalidate>
-                        <label for="friendName">Friend&rsquo;s name (optional)<input id="friendName" type="text" maxlength="120"></label>
-                        <label for="friendEmail">Friend&rsquo;s email (optional, we&rsquo;ll send them the link)<input id="friendEmail" type="email" maxlength="254"></label>
+                        <label for="friendName">Friend&rsquo;s name<input id="friendName" type="text" maxlength="120" autocomplete="off" required></label>
+                        <label for="friendEmail">Friend&rsquo;s email (we&rsquo;ll send them the transfer link)<input id="friendEmail" type="email" maxlength="254" autocomplete="off" required></label>
                         <button type="submit" id="transferStart">CREATE TRANSFER LINK</button>
                     </form>
                     <div id="transferLink" hidden>
@@ -112,6 +112,6 @@
     </dialog>
 
     <script src="reservation-config.js?v=7"></script>
-    <script src="manage-reservation.js?v=6"></script>
+    <script src="manage-reservation.js?v=7"></script>
 </body>
 </html>
